@@ -11,6 +11,8 @@
 !commands/*.md
 !hooks/
 !hooks/**
+!scripts/
+!scripts/**
 !skills/
 !skills/**
 skills/synced/
