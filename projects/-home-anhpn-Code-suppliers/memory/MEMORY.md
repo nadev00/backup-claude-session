@@ -1,0 +1,2 @@
+- [No direct push to master](feedback_no_push_master.md) — Always create a separate branch, let user handle push/PR
+- [No commit without asking](feedback_no_commit_without_asking.md) — Never commit unless user explicitly requests it

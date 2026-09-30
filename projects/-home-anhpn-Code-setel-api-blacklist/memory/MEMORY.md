@@ -1,0 +1,2 @@
+- [feedback_plan_location.md](feedback_plan_location.md) — User wants plans saved in repo's docs/ directory, not .claude/plans/
+- [feedback_kebab_case_logs.md](feedback_kebab_case_logs.md) — Use kebab-case for log context strings, not camelCase

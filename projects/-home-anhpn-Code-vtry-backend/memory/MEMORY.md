@@ -1,0 +1,2 @@
+- [Workflow preferences](feedback_workflow.md) — docs in ./docs, new branch from main, no commits before review, code-simplifier after impl, code-reviewer before commit
+- [Skip excessive questions when spec exists](feedback_no_excessive_questions.md) — map spec to codebase and move forward, don't re-ask what the spec already answers

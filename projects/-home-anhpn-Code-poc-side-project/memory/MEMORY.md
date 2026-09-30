@@ -1,0 +1,6 @@
+- [User profile](user_profile.md) — Anh, side project dev, music-dating PWA, thinks in team-structured roles
+- [Design tool preference](feedback_design_tool.md) — Wants Google Stitch prompt after spec, not Figma
+- [Core product vision](project_core_vision.md) — Not dating-first; connection app for lonely music lovers finding same-vibe people
+- [Repo structure](feedback_repo_structure.md) — Separate repos for frontend and backend, not monorepo
+- [Latest versions](feedback_latest_versions.md) — Always use latest stable versions; Alpine Docker images for local dev
+- [Cloudinary presigned URLs](project_cloudinary_presign.md) — Investigate signed URLs for direct frontend uploads, blog link saved

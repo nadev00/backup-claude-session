@@ -1,0 +1,6 @@
+- [User role](user_role.md) — Anh is a dev on Bills & Reloads, Louis is his manager
+- [No auto-committing docs](feedback_no_commit_docs.md) — never commit docs/specs automatically, only suggest commit messages
+- [Allow --no-verify push](feedback_no_verify_push.md) — use --no-verify on git push due to pre-existing test failures in hook
+- [NPM script naming](feedback_npm_script_naming.md) — use kebab-case for new npm scripts, follow best practice over legacy camelCase
+- [No repo mentions in commits](feedback_commit_no_repo_mention.md) — never reference other repos in commit messages
+- [No auto commit/push](feedback_no_auto_commit_push.md) — never commit or push without explicit ask; suggest commit msg instead

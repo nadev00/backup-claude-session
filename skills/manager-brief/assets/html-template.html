@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<!-- Standalone by design: embedded CSS only, system fonts, no CDN, no JS.
+     Placeholders: {{TITLE}} {{SUBTITLE}} {{READER}} {{DATE}} {{AUTHOR}}
+     and the section bodies. Delete all template comments before delivery.
+     Keep heading order strict: one h1, then h2 sections; h3 only inside a
+     section. Wrap wide tables in <div class="table-wrap">. -->
+<style>
+  :root { color-scheme: light; }
+  body {
+    margin: 0;
+    padding: 2rem 1rem;
+    background: #fff;
+    color: #1a1a1a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  header.doc, main, footer.doc { max-width: 70ch; margin-inline: auto; }
+  h1, h2, h3 { line-height: 1.25; color: #111; }
+  h1 { font-size: 1.9rem; margin: 0 0 0.25rem; }
+  h2 { font-size: 1.4rem; margin-top: 2.5rem; }
+  h3 { font-size: 1.15rem; margin-top: 2rem; }
+  .meta { color: #555; font-size: 0.9rem; margin-bottom: 2rem; }
+  a { color: #0b5fae; }
+  a:visited { color: #5a3d8a; }
+  .skip-link {
+    position: absolute; left: -999px; top: 0;
+    background: #111; color: #fff; padding: 0.5rem 1rem;
+  }
+  .skip-link:focus { left: 0; }
+  nav.toc {
+    border: 1px solid #ddd; background: #fafafa;
+    padding: 0.75rem 1.5rem; margin-bottom: 1.5rem; border-radius: 4px;
+  }
+  nav.toc ul { margin: 0.5rem 0; padding-left: 1.2rem; }
+  code, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas,
+      "Liberation Mono", monospace;
+    font-size: 0.9em;
+  }
+  code { background: #f2f2f2; padding: 0.15em 0.4em; border-radius: 3px; }
+  pre {
+    background: #f2f2f2; padding: 1rem; overflow-x: auto;
+    border-radius: 4px; line-height: 1.45;
+  }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td {
+    border: 1px solid #ccc; padding: 0.5rem 0.75rem;
+    text-align: left; vertical-align: top;
+  }
+  th { background: #f2f2f2; }
+  strong { color: #111; }
+  .callout {
+    border: 1px solid #ddd; border-left: 4px solid #b45309;
+    background: #fffaf3; padding: 0.75rem 1rem;
+    border-radius: 4px; margin: 1rem 0;
+  }
+  details {
+    margin: 1rem 0; border: 1px solid #ddd;
+    border-radius: 4px; padding: 0.5rem 1rem;
+  }
+  summary { cursor: pointer; font-weight: 600; }
+  footer.doc {
+    margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd;
+    color: #555; font-size: 0.85rem;
+  }
+  @media print {
+    nav.toc, .skip-link { display: none; }
+    header.doc, main, footer.doc { max-width: none; }
+    a { color: inherit; text-decoration: underline; }
+    pre, table, .callout { break-inside: avoid; }
+    @page { margin: 2cm; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 1rem 0.75rem; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="doc">
+  <h1>{{TITLE}}</h1>
+  <p class="meta">{{SUBTITLE}}<br>
+    For: {{READER}} &middot; Date: {{DATE}} &middot; From: {{AUTHOR}}</p>
+</header>
+
+<main id="main">
+  <nav class="toc" aria-label="Contents">
+    <strong>On this page</strong>
+    <ul>
+      <li><a href="#tldr">TL;DR</a></li>
+      <li><a href="#why">Why we did this</a></li>
+      <li><a href="#what-you-get">What you get</a></li>
+      <li><a href="#how-it-works">How it works, in one pass</a></li>
+      <li><a href="#what-changed">What changed</a></li>
+      <li><a href="#decisions">Decisions we made (and what we gave up)</a></li>
+      <li><a href="#risks">Risks and limits</a></li>
+      <li><a href="#next">What's next</a></li>
+    </ul>
+  </nav>
+
+  <h2 id="tldr">TL;DR</h2>
+  <p><!-- 2-4 sentences that stand alone: what, why, status. --></p>
+
+  <h2 id="why">Why we did this</h2>
+  <p><!-- One short paragraph: the problem or trigger. --></p>
+
+  <h2 id="what-you-get">What you get</h2>
+  <ul>
+    <li><!-- 3-6 outcome bullets, outcome first. --></li>
+  </ul>
+
+  <h2 id="how-it-works">How it works, in one pass</h2>
+  <p><!-- 3-6 sentences. If the .md used a mermaid diagram, mirror it here
+          as an indented text flow in <pre>, or as a small table. --></p>
+
+  <h2 id="what-changed">What changed</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th scope="col">Area</th><th scope="col">What changed</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><!-- module --></td><td><!-- one plain line --></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="decisions">Decisions we made (and what we gave up)</h2>
+  <ul>
+    <li><!-- "We chose X over Y because Z, accepting D." --></li>
+  </ul>
+
+  <h2 id="risks">Risks and limits</h2>
+  <div class="callout">
+    <strong>Heads up:</strong> <!-- the one risk the reader must know. -->
+  </div>
+  <ul>
+    <li><!-- honest list; severity in words, never color alone. --></li>
+  </ul>
+
+  <h2 id="next">What's next</h2>
+  <ul>
+    <li><!-- actions, owners, and any direct ask of the reader. --></li>
+  </ul>
+
+  <!-- Optional deep-dive pattern (works with zero JS):
+  <details>
+    <summary>Deep dive: {{TOPIC}} (optional reading)</summary>
+    <p>...</p>
+  </details>
+  -->
+</main>
+
+<footer class="doc">
+  Generated from the repo state on {{DATE}}. Questions: {{AUTHOR}}.
+</footer>
+</body>
+</html>
