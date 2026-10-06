@@ -41,3 +41,27 @@ account so the ladder in procedure.md can be reordered from evidence.
 - Colours not in the panel (transparent or state not designed) were sampled with PIL from a Playwright PNG clip (x100,y40,1300x900); note zoom is about 1.05 to 2 so 1px borders blur, take the most extreme pixel.
 - Costs: about 55 tool calls, about 50 screenshots, about 20 read. Contact sheets (2x2 PIL montage of cropped screenshots) cut image reads by about 4x.
 - Surprises: all frames are named "FInancial services - Bill payment - Biller list"; dev notes live in component descriptions (select the Form instance and walk up); page-level frames need a Shift+Enter loop.
+
+## 2026-10-06 BR-495 board "Bills - Reload" (key WUiAauPbajmXhK0o4TFuR2, nodes 5319:67395, 5319:69559, 5319:70394)
+
+- Method: browser (Playwright). No REST token (~/.config/figma/token missing), cache empty.
+- Result: BLOCKED at login. browser_resize 1600x1000 then browser_navigate to the board URL redirected to https://www.figma.com/email_only (Figma login page, title "Figma"). The Playwright browser session was not logged in this time, unlike earlier runs. Brief said "Login fallback: ask me", so stopped and reported to the parent.
+- Tool calls: 1 Read (procedure), 1 ToolSearch, 1 Bash, 1 resize, 1 navigate, 0 screenshots, 0 images read.
+- Surprise: the "account is logged in in Playwright browser" assumption in procedure.md failed; the session cookie may have expired. Suggest the parent log in once in the Playwright browser, or create ~/.config/figma/token.
+
+## 2026-10-06 (second attempt) BR-495 board "Bills - Reload"
+
+- Method: browser (Playwright). No REST token (~/.config/figma/token still missing).
+- Result: BLOCKED before reaching Figma. browser_resize and browser_navigate both failed with "Browser is already in use for /home/anhpn/.cache/ms-playwright-mcp/mcp-chrome-99159a5, use --isolated to run multiple instances of the same browser". Another process (probably the parent session or a leftover Chrome) holds the Playwright profile, so login state could not be checked. Did not kill that process or try to log in.
+- Tool calls: 1 Read, 1 Bash (token check + notes), 1 ToolSearch, 2 failed Playwright calls, 0 screenshots.
+- Suggestion: close the other Playwright browser (browser_close from the parent, or kill the Chrome using that profile), then retry.
+
+## 2026-10-06 BR-495 (Bills---Reload board, 3 links)
+
+- Method: browser (Playwright), no REST token. Viewport 1600x1000. Logged in, no "browser in use" error this time.
+- Surprise: the 3 node-ids in the brief were not 3 sections. 5319-67395 is a frame inside one section ("Scheduled payment temporarily disabled due to Biller is down") that holds all the screens. Opening a node-id URL zooms to that frame at about 100%, with the section extending off-screen both sides.
+- Worked (VERIFIED): goto node-id URL, wait 6 s, Escape, press "-" three times gives a stable overview of the whole section (labels readable, body text not). Then click a frame center + Shift+2 + clip {x:100,y:40,w:1300,h:900} gives a readable shot, and neighbours often come into frame too (one shot covered push + inbox). Re-goto between frames to restore the same view.
+- Worked: mouse.wheel(1000,0) after Escape pans horizontally.
+- Failed/wasted: clicking a section label at the Shift+1 overview picked the wrong section (cost one screenshot). Clicking near the right edge of the section (x>1500) zoomed to the wrong thing twice; click a frame nearer the middle and pan with wheel instead.
+- The label above the first push frame was readable at "-" x3 plus a 1600x560 clip, no PIL stitch needed (step 3b try-first variant works at this zoom).
+- Tool calls: about 9 run_code, 1 resize, 7 screenshots read. 0 API calls.
