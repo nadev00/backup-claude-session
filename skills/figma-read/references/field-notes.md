@@ -65,3 +65,20 @@ account so the ladder in procedure.md can be reordered from evidence.
 - Failed/wasted: clicking a section label at the Shift+1 overview picked the wrong section (cost one screenshot). Clicking near the right edge of the section (x>1500) zoomed to the wrong thing twice; click a frame nearer the middle and pan with wheel instead.
 - The label above the first push frame was readable at "-" x3 plus a 1600x560 clip, no PIL stitch needed (step 3b try-first variant works at this zoom).
 - Tool calls: about 9 run_code, 1 resize, 7 screenshots read. 0 API calls.
+
+## 2026-10-07 BR-689 Prepaid-reload design file (key 6vYhFgNIOmGk9YnLeyj6lZ, node 189:40922)
+
+- Method: browser (Playwright). No REST token (~/.config/figma/token missing), cache empty.
+- Result: BLOCKED before reaching Figma. browser_resize and browser_navigate both failed with "Browser is already in use for /home/anhpn/.cache/ms-playwright-mcp/mcp-chrome-99159a5, use --isolated to run multiple instances of the same browser". Same failure as the 2026-10-06 second attempt. Did not kill the holding process or work around it.
+- Tool calls: 2 Read, 1 ToolSearch, 1 Bash (token check + mkdir), 2 failed Playwright calls, 0 screenshots read.
+- Suggestion: the parent should browser_close (or kill the Chrome using that profile) before dispatching, or the brief should say whether --isolated is acceptable.
+
+## 2026-10-07 (retry, after coordinator killed the stale Chrome) BR-689 Prepaid-reload (6vYhFgNIOmGk9YnLeyj6lZ)
+
+- Method: browser (Playwright). Browser available, logged in, view-only. 0 API calls. About 20 run_code calls, 18 images read, about 70 screenshots (most discarded).
+- Surprise 1: page.goto with any node-id on this file (design/ URL) lands zoomed on the node, then redirects to node-id=1-24859 (the page default). Landing screenshot taken after 7 s still shows the zoomed node, so that is a cheap single frame view. Node 189:40922 itself is a child inside a modal frame (189:40921) that Ctrl+click and Enter could not enter, so no Properties numbers for inner elements.
+- Surprise 2: a pink outline on a frame in the overview was another viewer's selection (avatars W/A at top right), not a designer highlight.
+- Failed: clicking small frames at the section-zoom view drifted (same frame selected repeatedly, URL lagged); layers-search icon click; Enter to select children.
+- Worked (VERIFIED, best recipe here): click a top-level layer row in the left panel, then loop { Shift+2, wait 1.1 s, log URL node-id, clip screenshot x298 y0 w1062 h940, Tab } to walk every sibling frame. Node ids reveal recency (new frames had higher 189:* ids). Then PIL contact sheets (3x3 at 354x313) to triage, and re-read only the 4 relevant frames cropped (250,205,810,735) in one 2x2 sheet.
+- Section header strip was template text, no notes. Comments panel empty.
+- Content surprise: the "updated" design was not what the brief described; radio still present. Reported as an open question.
