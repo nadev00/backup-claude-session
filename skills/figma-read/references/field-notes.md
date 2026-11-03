@@ -124,3 +124,11 @@ account so the ladder in procedure.md can be reordered from evidence.
 - Failed: click a frame then Shift+2 did not change the viewport on the FigJam board (the click selected nothing at the overview, a second goto was needed); on the design file clicking selected the whole page section so Shift+2 fit the full section, not a frame. Overshooting pans with wheel is easy (blank grey screenshots).
 - Handoff node 4160:60064 resolved to the section "Set up/Manage scheduled payment page"; frame labels (Listing - biller under maintenance bottom sheet etc.) are readable at about 2x zoom, tiny "Section / Listing" labels are not.
 - Tip: delete redundant screenshots, but keep the ones the report cites (I removed 06-sheet.png by mistake and had to cite 07 instead).
+
+## 2026-11-03 BR-846 GrabPay in monthly statement (fuETDbho3BGFtPWEl4J6vs, node 3689:54068)
+
+- Method: Playwright 3a, view-only. Brief claimed the browser was not logged in; it was (avatar A, comments panel worked), so check the landing screenshot before assuming a login wall. ~/.config/figma/token missing; FIGMA_TOKEN env var exists but procedure does not document it, so not used (name only checked, value never printed).
+- figma-console: Desktop Bridge not connected, but get_file_data (nodeIds page id, depth 1, summary) and get_comments worked via the MCP's own token. get_file_data on the PDF page gave all top-level frame names/ids in one call (~8k tokens); get_comments gave all comments with node_id (cheap, shows if the target node has any).
+- Worked (VERIFIED): node-id URL lands with the frame selected; Shift+2 then Ctrl+\ (hide UI) gives a clean frame image. To read small table text: Ctrl+wheel up 3 ticks (about 2.6x) with the cursor over the table, text becomes fully legible in one 1600x1000 screenshot. Click on an adjacent frame then Shift+2 selects the neighbour and the URL node-id shows its id (right panel title shows its name).
+- Surprise: mouse.wheel pans are clamped at about 120 px per event regardless of delta, so loop wheel(1160,0) several times (8 events moved about 940 px). Shift+1 with the UI hidden fits the whole page, not the selection.
+- Calls: about 22 Playwright/Bash/Read, 2 REST (MCP). 10 screenshots, 8 read.
