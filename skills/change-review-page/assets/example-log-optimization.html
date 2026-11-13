@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BR-764 api-checkout log optimization: what changed and the proof</title>
+<style>
+:root {
+  color-scheme: light;
+  --plane: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --ring: rgba(11, 11, 11, 0.10);
+  --accent: #2a78d6;
+  --accent-soft: #cde2fb;
+  --good: #0ca30c;
+  --good-text: #006300;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  --code-bg: #f0efec;
+  --del-bg: #fbe4e4;
+  --add-bg: #dff3df;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plane: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --ring: rgba(255, 255, 255, 0.10);
+    --accent: #3987e5;
+    --accent-soft: #184f95;
+    --good: #0ca30c;
+    --good-text: #0ca30c;
+    --code-bg: #242422;
+    --del-bg: #3a1f1f;
+    --add-bg: #1d331d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--plane);
+  color: var(--ink);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--grid); }
+h3 { font-size: 17px; margin: 24px 0 8px; }
+p, li { max-width: 78ch; }
+a { color: var(--accent); }
+code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 0; }
+pre code { background: none; padding: 0; }
+.meta { color: var(--ink-2); font-size: 14px; margin: 0 0 20px; }
+.meta span { margin-right: 14px; white-space: nowrap; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 18px 20px; margin: 14px 0; }
+.verdict { border-left: 4px solid var(--accent); }
+.verdict p { margin: 6px 0; }
+.toc { columns: 2; font-size: 14px; padding-left: 18px; }
+.toc li { break-inside: avoid; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+.kpi { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+.kpi .label { color: var(--ink-2); font-size: 13px; }
+.kpi .value { font-size: 30px; font-weight: 650; line-height: 1.2; margin: 6px 0 2px; }
+.kpi .value .from { display: block; color: var(--muted); font-weight: 500; font-size: 13px; line-height: 1.4; }
+.kpi .value .from::before { content: "was "; }
+.kpi .note { color: var(--ink-2); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--grid); }
+th { color: var(--ink-2); font-weight: 600; font-size: 13px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--ring); border-radius: 12px; }
+.table-wrap table { border-radius: 12px; }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--ring); white-space: nowrap; }
+.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.b-done { color: var(--good-text); }
+.b-done::before { background: var(--good); }
+.b-open { color: var(--ink); }
+.b-open::before { background: var(--warning); }
+.b-risk { color: var(--ink); }
+.b-risk::before { background: var(--critical); }
+.icon { font-weight: 700; margin-right: 2px; }
+.flows { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.flow h3 { margin-top: 0; }
+.flow ol { list-style: none; padding: 0; margin: 0; counter-reset: line; }
+.flow li { counter-increment: line; position: relative; padding: 8px 10px 8px 40px; margin: 0 0 6px; border-radius: 8px; background: var(--plane); border: 1px solid var(--ring); font-size: 13px; }
+.flow li::before { content: counter(line); position: absolute; left: 10px; top: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 1px solid var(--axis); text-align: center; font-size: 12px; line-height: 18px; color: var(--ink-2); }
+.flow li code { font-size: 12px; }
+.flow .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; margin-left: 4px; border: 1px solid var(--ring); }
+.flow .tag.leak { color: var(--ink); background: var(--del-bg); }
+.flow .tag.dup { color: var(--ink-2); }
+.flow .tag.ok { color: var(--good-text); background: var(--add-bg); }
+.flow .total { font-weight: 650; margin-top: 10px; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.compare h3 { margin-top: 0; }
+.compare > div, .flows > div { min-width: 0; }
+.del { background: var(--del-bg); display: block; }
+.add { background: var(--add-bg); display: block; }
+.legend { display: flex; gap: 18px; font-size: 13px; color: var(--ink-2); margin: 4px 0 8px; flex-wrap: wrap; }
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
+.sw-before { border: 2px solid var(--muted); background: var(--surface); }
+.sw-after { background: var(--accent); }
+svg[role="img"] { max-width: 720px; display: block; }
+svg text { fill: var(--ink-2); font: 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+svg .cat { fill: var(--ink); font-size: 13px; }
+svg .val { fill: var(--ink); font-variant-numeric: tabular-nums; }
+svg .gridline { stroke: var(--grid); stroke-width: 1; }
+svg .baseline { stroke: var(--axis); stroke-width: 1; }
+svg .connector { stroke: var(--axis); stroke-width: 2; }
+svg .before { fill: var(--surface); stroke: var(--muted); stroke-width: 2; }
+svg .after { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+svg g.row:hover .after, svg g.row:focus .after { stroke: var(--ink); }
+svg g.row:focus { outline: none; }
+svg g.row:focus .hit { stroke: var(--accent); stroke-width: 1; }
+svg .hit { fill: transparent; }
+details { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 10px 16px; margin: 12px 0; }
+details > summary { cursor: pointer; font-weight: 600; }
+details[open] > summary { margin-bottom: 10px; }
+.probe { border-collapse: separate; border-spacing: 2px; width: auto; background: none; font-size: 12px; }
+.probe td, .probe th { border: 0; padding: 3px 8px; text-align: center; }
+.probe td.k { text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.probe .leak { background: var(--del-bg); color: var(--ink); border-radius: 4px; }
+.probe .ok { background: var(--add-bg); color: var(--good-text); border-radius: 4px; }
+.small { font-size: 13px; color: var(--ink-2); }
+.quote { border-left: 3px solid var(--axis); padding: 2px 0 2px 12px; margin: 6px 0; color: var(--ink-2); }
+@media (max-width: 760px) {
+  .flows, .compare { grid-template-columns: 1fr; }
+  .toc { columns: 1; }
+}
+.compare pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+figure.card { margin-left: 0; margin-right: 0; }
+figcaption { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+footer.method { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--axis); font-size: 13px; color: var(--ink-2); }
+footer.method h3 { font-size: 14px; margin: 0 0 6px; }
+@page { margin: 16mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: #fff; }
+  details { break-inside: avoid; }
+  details:not([open]) > *:not(summary) { display: block; }
+  .card, .kpi, .table-wrap { break-inside: avoid; }
+  h2 { break-after: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>BR-764: log optimization for api-checkout</h1>
+<p class="meta">
+  <span>Epic BR-760</span>
+  <span>PR <a href="https://github.com/setel-engineering/api-checkout/pull/342">api-checkout#342</a></span>
+  <span>Branch <code>feat/BR-764-log-optimization</code></span>
+  <span>Commits <code>c5ad639</code>, <code>8bd727c</code> (plus one uncommitted fix)</span>
+  <span>Base <code>develop</code> at <code>0535396</code></span>
+  <span>Written 2026-11-13</span>
+</p>
+
+<div class="card verdict">
+  <p><strong>Verdict:</strong> all three acceptance criteria are met in code and covered by tests. Two things still need a human decision before merge: the New Relic fix is not committed yet, and the PR description is out of date.</p>
+  <p><strong>In one sentence:</strong> each request now writes one log line instead of two, and each outbound call writes one instead of two or three. Request headers are never logged. Every line passes through a masking step that hides secrets and personal data at any depth.</p>
+  <p class="small">Numbers come from the repo's own audit script, run on develop and on this branch, and from the test suites. No production logs were queried for this page.</p>
+</div>
+
+<ol class="toc">
+  <li><a href="#why">Why this ticket</a></li>
+  <li><a href="#numbers">The numbers at a glance</a></li>
+  <li><a href="#louis">Review feedback and what we did</a></li>
+  <li><a href="#flow">One request, before and after</a></li>
+  <li><a href="#line">One log line, before and after</a></li>
+  <li><a href="#criteria">Acceptance criteria and proof</a></li>
+  <li><a href="#scan">Audit scan: risky patterns before and after</a></li>
+  <li><a href="#masking">How masking works now</a></li>
+  <li><a href="#decisions">Decisions we made</a></li>
+  <li><a href="#files">What changed, file by file</a></li>
+  <li><a href="#open">Not done, open questions, risks</a></li>
+  <li><a href="#rollback">Risk and rollback</a></li>
+  <li><a href="#verify">Check it yourself</a></li>
+</ol>
+
+<h2 id="why">1. Why this ticket</h2>
+<p>BR-764 is the api-checkout part of epic BR-760 (log optimization across services). Its three acceptance criteria: logs are structured and consistent, log volume goes down, and no PII or secrets are logged. The audit of develop found three problems:</p>
+<ul>
+  <li><strong>Secrets in logs.</strong> Every request was logged twice with all its headers (<code>authorization</code>, <code>cookie</code>, <code>x-api-key</code>). Platform clients logged the Connect <code>client_secret</code>, OTAC codes, and the signature and checksum. The config's redact paths only worked at the top one or two levels, and the probe found 18 of 27 sensitive keys leaking at every depth.</li>
+  <li><strong>Noise.</strong> A request with two outbound calls wrote about 7 lines, most of them repeats.</li>
+  <li><strong>Correlation did not work.</strong> The middleware ran in the wrong order, so <code>getCorrelationId()</code> made a new uuid on every call. Lines from one request could not be joined.</li>
+</ul>
+
+<h2 id="numbers">2. The numbers at a glance</h2>
+<div class="kpis">
+  <div class="kpi">
+    <div class="label">Log lines per inbound request</div>
+    <div class="value"><span class="from">2</span>1</div>
+    <div class="note">Success and error paths alike</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Log lines per outbound platform call</div>
+    <div class="value"><span class="from">2 to 3</span>1</div>
+    <div class="note">23 client files under <code>src/modules/platform</code></div>
+  </div>
+  <div class="kpi">
+    <div class="label">Request headers in logs</div>
+    <div class="value"><span class="from">every request, twice</span>never</div>
+    <div class="note">Covered <code>authorization</code>, <code>cookie</code>, <code>x-api-key</code></div>
+  </div>
+  <div class="kpi">
+    <div class="label">Log call sites in <code>src</code></div>
+    <div class="value"><span class="from">144</span>111</div>
+    <div class="note">info 81 to 55, error 56 to 50, console 1 to 0</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Where masking works</div>
+    <div class="value"><span class="from">depth 0 to 1</span>depth 0 to 6</div>
+    <div class="note">Any key case or separator; 55 key names plus 4 suffixes</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Tests passing (logger, interceptor, filter suites)</div>
+    <div class="value">144</div>
+    <div class="note">Full run at <code>8bd727c</code>: 324 passed, 306 on develop</div>
+  </div>
+</div>
+
+<h2 id="louis">3. Review feedback and what we did</h2>
+<p>Louis reviewed the first commit (<code>c5ad639</code>). The second commit (<code>8bd727c</code>) follows his feedback. Here is each point, side by side with the change.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th style="width:32%">What Louis said</th><th>What we did</th><th style="width:11%">Status</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><div class="quote">Keep logging the request and response bodies in the interceptor, so we can see them.</div></td>
+      <td>Kept. <code>http.request.completed</code> carries <code>request</code> (params, query, body) and <code>response</code> in one line. On errors, the exception filter writes one line with <code>request</code> and <code>errorResponse</code>. Outbound calls log <code>request</code> and <code>response</code> too. Headers stay out, and the masking step hides sensitive fields inside the bodies.</td>
+      <td><span class="badge b-done">Done</span></td>
+    </tr>
+    <tr>
+      <td><div class="quote">warnLog only stays on the pod, it doesn't reach Grafana.</div></td>
+      <td>The first commit added 9 warn calls. All of them went back to the level they had on develop, so the branch adds no warn lines. A 4xx is still logged as an error, same as develop.</td>
+      <td><span class="badge b-done">Done</span></td>
+    </tr>
+    <tr>
+      <td><div class="quote">Logs that are needed must stay.</div></td>
+      <td>We only deleted a line when another line already logged the same call with the same facts. Every failure still has an error line with the sanitized error, the request and its ids. The list of removed lines is in <a href="#files">section 10</a>.</td>
+      <td><span class="badge b-done">Done</span></td>
+    </tr>
+    <tr>
+      <td><div class="quote">The main target is removing duplicate logs in one flow.</div></td>
+      <td>Each request and each outbound call now writes one line, down from two or three. <a href="#flow">Section 4</a> walks through a request line by line.</td>
+      <td><span class="badge b-done">Done</span></td>
+    </tr>
+    <tr>
+      <td><div class="quote">(Question from the diff) Should the <code>LOG_REQUEST</code> line come back?</div></td>
+      <td>Not as it was. It repeated the request that the completed line (or the filter's line) already carries, headers included. The one thing it gave was a marker when a request <em>arrives</em>, which matters only if a request hangs or the pod dies mid-request. If that's needed, we can add a small <code>http.request.received</code> line with only method and route.</td>
+      <td><span class="badge b-open">Ask Louis</span></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="flow">4. One request, before and after</h2>
+<p>This example is a request whose handler makes two platform calls: <code>api-wallets checkUserWallet</code> and <code>api-customers backendReadEcomCustomer</code>. Every line below is taken from the code on each side. The request itself is made up, to show the pattern.</p>
+<div class="flows">
+  <div class="card flow">
+    <h3>develop</h3>
+    <ol>
+      <li><code>LOG_REQUEST</code> <span class="tag leak">headers + body</span></li>
+      <li><code>Call api-wallets checkUserWallet with params</code></li>
+      <li><code>Call api-wallets checkUserWallet response</code> <span class="tag dup">repeats request</span></li>
+      <li><code>Call api-customers backendReadEcomCustomer with params</code></li>
+      <li><code>Call apiCustomer backendReadEcomCustomer response</code> <span class="tag dup">repeats request</span></li>
+      <li><code>Call api-customers backendReadEcomCustomer response</code> (wrapper) <span class="tag dup">repeats response</span></li>
+      <li><code>LOG_RESPONSE_BODY</code> <span class="tag leak">headers + body again</span></li>
+    </ol>
+    <p class="total">7 lines. The request with its headers is written twice.</p>
+  </div>
+  <div class="card flow">
+    <h3>this branch</h3>
+    <ol>
+      <li><code>platform.call.completed</code> target api-wallets <span class="tag ok">request + response</span></li>
+      <li><code>platform.call.completed</code> target api-customers <span class="tag ok">request + response</span></li>
+      <li><code>http.request.completed</code> <span class="tag ok">request + response, masked</span></li>
+    </ol>
+    <p class="total">3 lines. The facts are the same, minus the headers. All three share one <code>correlationId</code>.</p>
+  </div>
+</div>
+<p class="small">On an error, develop wrote <code>LOG_REQUEST</code> plus the filter's <code>LOG RESPONSE ERROR</code>, and both had the full request with headers. The branch writes one line, <code>http.request.rejected</code> (status below 500) or <code>http.request.failed</code> (500 and up), with the request and <code>errorResponse</code>.</p>
+
+<h2 id="line">5. One log line, before and after</h2>
+<p>The HTTP line on each side. The develop side is the shape <code>getHttpRequestLog</code> built on develop, with fake values typed by hand. The branch side is real logger output, not edited apart from layout.</p>
+<div class="compare">
+  <div>
+    <h3>develop: <code>LOG_RESPONSE_BODY</code></h3>
+<pre><code>{
+  "msg": "LOG_RESPONSE_BODY",
+  "request": {
+    "timestamp": "2026-11-13T04:00:00.000Z",
+    "id": 1,
+<span class="del">    "clientIP": "203.0.113.7",</span>    "method": "POST",
+    "originalUri": "/api/checkout/sessions",
+    "uri": "/api/checkout/sessions",
+    "referer": "",
+<span class="del">    "userAgent": "Mozilla/5.0 ...",</span>    "message": "HTTP Request - 1",
+    "body": { "amount": 10, "customerEmail": "a@b.example" },
+<span class="del">    "headers": {
+      "authorization": "Bearer FAKE-TOKEN",
+      "cookie": "FAKE-COOKIE",
+      "x-api-key": "FAKE-KEY",
+      "...": "every other header"
+    }</span>  },
+  "response": {
+    "redirectLink": "https://pay.example/?accessToken=FAKE"
+  }
+}</code></pre>
+    <p class="small">The same <code>request</code> object was also logged on its own as <code>LOG_REQUEST</code>. The config's redact paths missed <code>request.headers.authorization</code>. The redact probe marked it as LEAK.</p>
+  </div>
+  <div>
+    <h3>this branch: <code>http.request.completed</code> (real output)</h3>
+<pre><code>{
+  "level": 30,
+  "method": "POST",
+<span class="add">  "route": "/api/checkout/sessions",
+  "status": 201,
+  "durationMs": 184,</span>  "request": {
+    "params": {},
+    "query": {},
+    "body": {
+      "amount": 10,
+<span class="add">      "customerEmail": "******",</span>      "merchantName": "Demo Mart"
+    }
+  },
+  "response": {
+    "sessionId": "sess_123",
+<span class="add">    "redirectLink": "https://pay.example/?accessToken=[Redacted]&amp;lang=en"</span>  },
+  "msg": "http.request.completed"
+}</code></pre>
+    <p class="small">Produced on 2026-11-13 by running the branch's real <code>pinoOptions</code> on a fake request that also carried an <code>authorization</code> header. The header does not appear. Only <code>time</code>, <code>pid</code> and <code>hostname</code> are cut here, and the JSON is pretty-printed. Two masks show up: <code>******</code> comes from the config's <code>redact</code> paths, which caught <code>customerEmail</code> first, and <code>[Redacted]</code> comes from the new scrubber, which also looks inside the URL string. <code>merchantName</code> and <code>sessionId</code> stay readable on purpose. <code>correlationId</code> is missing only because the script ran outside an HTTP request; inside one, the <code>mixin</code> adds it.</p>
+  </div>
+</div>
+</div>
+
+<h2 id="criteria">6. Acceptance criteria and proof</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th style="width:12%">Criterion</th><th style="width:31%">Change</th><th style="width:25%">Proof</th><th style="width:20%">Residual risk</th><th style="width:12%">Status</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>No PII or secrets</strong></td>
+      <td><code>scrubSensitiveKeys</code> runs in pino <code>formatters.log</code> on every line, so it covers both loggers. It masks 55 normalized key names and any key ending in <code>token</code>, <code>secret</code>, <code>password</code> or <code>apikey</code>. It masks sensitive query parameters inside strings. Errors go through <code>toLoggableError</code>. Headers are never logged. Connect and OTAC calls log no payloads at all. The signature check logs only <code>signatureValid</code>.</td>
+      <td><code>src/shared/logger.redaction.spec.ts</code> runs real pino with a test sink. Sentinel values for 26 keys at depth 0 and 3, AxiosError under <code>err</code>, <code>error</code> and as the first argument, Mongoose documents, and a full HTTP line: none of the sentinels show up in the output.</td>
+      <td>Masking uses a list of key names, so a sensitive field with a name not on the list is logged in clear. JSON stored as a string can't be looked inside. Now that bodies are logged, the list matters more than before.</td>
+      <td><span class="badge b-done">Met</span></td>
+    </tr>
+    <tr>
+      <td><strong>Volume reduced</strong></td>
+      <td><code>LOG_REQUEST</code> and <code>LOG_RESPONSE_BODY</code> became one line. On errors, one filter line. Each outbound call logs once, and duplicate lines in the wrappers are gone.</td>
+      <td>Audit scan: 144 to 111 log call sites, header or body dumps 10 to 1 (the one left is the masked body in <code>toLoggableRequestPayload</code>, by design). <code>platform.call.response</code> debug lines: 0 left.</td>
+      <td>No Loki before and after numbers yet, because querying needs approval. Prod <code>LOGGER_LEVEL</code> is still <code>debug</code> in gitops.</td>
+      <td><span class="badge b-open">Met in code, prod not measured</span></td>
+    </tr>
+    <tr>
+      <td><strong>Structured and consistent</strong></td>
+      <td>Messages are fixed names (<code>http.request.*</code>, <code>platform.call.*</code>, <code>webhook.call.*</code>) and ids go in fields. A pino <code>mixin</code> adds <code>correlationId</code> to every line. The middleware order in <code>main.ts</code> is fixed, so the id is actually stored now.</td>
+      <td>Interceptor, filter and logger specs. Messages built with string interpolation: 24 to 5, and the 5 left are in crons and tasks.</td>
+      <td>Crons keep their old messages.</td>
+      <td><span class="badge b-done">Met</span></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="scan">7. Audit scan: risky patterns before and after</h2>
+<p>These counts come from <code>scan-logs.sh</code> in the log-optimization skill, run on develop (<code>0535396</code>) and on this branch. The script reads only the first line of each log call, so the numbers are a floor. Hover over or focus a row to see its values. The same numbers are in the table below the chart.</p>
+<figure class="card">
+  <figcaption>Audit scan hits per risky pattern. Gray ring: develop. Blue dot: this branch. Lower is better.</figcaption>
+  <div class="legend">
+    <span><span class="sw sw-before"></span>develop</span>
+    <span><span class="sw sw-after"></span>this branch</span>
+  </div>
+  <svg viewBox="0 0 660 300" width="100%" role="img" aria-labelledby="scanTitle scanDesc">
+    <title id="scanTitle">Audit scan hits per pattern, develop compared with this branch</title>
+    <desc id="scanDesc">Whole payload passed 60 to 9. Interpolated messages 24 to 5. Whole error objects 15 to 11. Header or body dumps 10 to 1. Secret or PII named in a line 7 to 2. console calls 1 to 0.</desc>
+    <line class="gridline" x1="200" y1="20" x2="200" y2="262"/>
+    <line class="gridline" x1="333.3" y1="20" x2="333.3" y2="262"/>
+    <line class="gridline" x1="466.7" y1="20" x2="466.7" y2="262"/>
+    <line class="gridline" x1="600" y1="20" x2="600" y2="262"/>
+    <line class="baseline" x1="200" y1="262" x2="600" y2="262"/>
+    <text x="200" y="280" text-anchor="middle">0</text>
+    <text x="333.3" y="280" text-anchor="middle">20</text>
+    <text x="466.7" y="280" text-anchor="middle">40</text>
+    <text x="600" y="280" text-anchor="middle">60</text>
+
+    <g class="row" tabindex="0"><title>Whole payload passed to a log call: develop 60, this branch 9</title>
+      <rect class="hit" x="0" y="20" width="660" height="38"/>
+      <text class="cat" x="176" y="44" text-anchor="end">Whole payload passed</text>
+      <line class="connector" x1="260" y1="40" x2="600" y2="40"/>
+      <circle class="before" cx="600" cy="40" r="6"/>
+      <circle class="after" cx="260" cy="40" r="7"/>
+      <text class="val" x="250" y="44" text-anchor="end">9</text>
+      <text class="val" x="612" y="44">60</text>
+    </g>
+    <g class="row" tabindex="0"><title>Values interpolated into the message: develop 24, this branch 5</title>
+      <rect class="hit" x="0" y="60" width="660" height="38"/>
+      <text class="cat" x="176" y="84" text-anchor="end">Interpolated messages</text>
+      <line class="connector" x1="233.3" y1="80" x2="360" y2="80"/>
+      <circle class="before" cx="360" cy="80" r="6"/>
+      <circle class="after" cx="233.3" cy="80" r="7"/>
+      <text class="val" x="222" y="84" text-anchor="end">5</text>
+      <text class="val" x="372" y="84">24</text>
+    </g>
+    <g class="row" tabindex="0"><title>Whole error objects logged: develop 15, this branch 11, all now through the error sanitizer</title>
+      <rect class="hit" x="0" y="100" width="660" height="38"/>
+      <text class="cat" x="176" y="124" text-anchor="end">Whole error objects</text>
+      <line class="connector" x1="273.3" y1="120" x2="300" y2="120"/>
+      <circle class="before" cx="300" cy="120" r="6"/>
+      <circle class="after" cx="273.3" cy="120" r="7"/>
+      <text class="val" x="262" y="124" text-anchor="end">11</text>
+      <text class="val" x="312" y="124">15</text>
+    </g>
+    <g class="row" tabindex="0"><title>Whole headers or bodies dumped: develop 10, this branch 1</title>
+      <rect class="hit" x="0" y="140" width="660" height="38"/>
+      <text class="cat" x="176" y="164" text-anchor="end">Header or body dumps</text>
+      <line class="connector" x1="206.7" y1="160" x2="266.7" y2="160"/>
+      <circle class="before" cx="266.7" cy="160" r="6"/>
+      <circle class="after" cx="206.7" cy="160" r="7"/>
+      <text class="val" x="192" y="164" text-anchor="end">1</text>
+      <text class="val" x="278" y="164">10</text>
+    </g>
+    <g class="row" tabindex="0"><title>Log lines naming a secret or PII field: develop 7, this branch 2</title>
+      <rect class="hit" x="0" y="180" width="660" height="38"/>
+      <text class="cat" x="176" y="204" text-anchor="end">Secret or PII named</text>
+      <line class="connector" x1="213.3" y1="200" x2="246.7" y2="200"/>
+      <circle class="before" cx="246.7" cy="200" r="6"/>
+      <circle class="after" cx="213.3" cy="200" r="7"/>
+      <text class="val" x="200" y="204" text-anchor="end">2</text>
+      <text class="val" x="258" y="204">7</text>
+    </g>
+    <g class="row" tabindex="0"><title>console calls: develop 1, this branch 0</title>
+      <rect class="hit" x="0" y="220" width="660" height="38"/>
+      <text class="cat" x="176" y="244" text-anchor="end">console.* calls</text>
+      <line class="connector" x1="200" y1="240" x2="206.7" y2="240"/>
+      <circle class="before" cx="206.7" cy="240" r="6"/>
+      <circle class="after" cx="200" cy="240" r="7"/>
+      <text class="val" x="218" y="244">1 to 0</text>
+    </g>
+  </svg>
+  <details>
+    <summary>Table view and what the remaining hits are</summary>
+    <table>
+      <thead><tr><th>Pattern</th><th class="num">develop</th><th class="num">branch</th><th>What is left on the branch</th></tr></thead>
+      <tbody>
+        <tr><td>Whole payload passed (data, result, response, body, params)</td><td class="num">60</td><td class="num">9</td><td>8 are the logger's own wrapper functions in <code>logger.ts</code>. 1 is <code>kafka-consumer.controller.ts:39</code> (left alone, see <a href="#open">section 11</a>).</td></tr>
+        <tr><td>Values interpolated into the message</td><td class="num">24</td><td class="num">5</td><td>Crons and tasks: <code>BaseCron.ts</code> (3), <code>webhookProcessCron.ts</code>, <code>WebhookProcess.service.ts</code>.</td></tr>
+        <tr><td>Whole error objects</td><td class="num">15</td><td class="num">11</td><td>Every one passes through <code>toLoggableError</code>, which keeps message, code, status, method, path and the provider's code. It drops the axios config headers and data.</td></tr>
+        <tr><td>Header or body dumps</td><td class="num">10</td><td class="num">1</td><td><code>logger.ts</code> <code>body: req.body</code> inside <code>toLoggableRequestPayload</code>: the body Louis asked to keep, masked, with no headers.</td></tr>
+        <tr><td>Secret or PII named in the line</td><td class="num">7</td><td class="num">2</td><td><code>{signatureValid: false}</code> and the OTAC error line, which has no code in it. Both match on the field name only; neither logs a value.</td></tr>
+        <tr><td>console.*</td><td class="num">1</td><td class="num">0</td><td>None.</td></tr>
+      </tbody>
+    </table>
+  </details>
+</figure>
+
+<h2 id="masking">8. How masking works now</h2>
+<p>On develop, masking relied only on the config's pino <code>redact</code> paths. Those match exact paths and are case-sensitive, and each <code>*</code> covers just one level. The leak probe ran the repo's real pino and config against 27 sensitive keys. 18 of them leaked at every depth, and the other 9 leaked from depth 2 down. Realistic shapes leaked too: axios error headers, nested response emails, and a capitalised <code>Email</code>.</p>
+<p>On the branch, one function runs on every line before it's written:</p>
+<ol>
+  <li>It lowercases each key and removes <code>-</code> and <code>_</code>. So <code>X-Api-Key</code>, <code>x_api_key</code> and <code>xApiKey</code> are all the same key.</li>
+  <li>It masks the key when it's on the list of 55 names, or when it ends in <code>token</code>, <code>secret</code>, <code>password</code> or <code>apikey</code>.</li>
+  <li>In string values, it masks sensitive URL query parameters, such as <code>?accessToken=</code> in session links.</li>
+  <li>It calls <code>toJSON</code> first, so Mongoose documents, Dates and ObjectIds get masked in their JSON form.</li>
+  <li>It goes 6 levels deep, then writes <code>[Truncated]</code>.</li>
+</ol>
+<p>The config's <code>redact</code> paths still run as a second layer, and they mask with <code>******</code>.</p>
+<details>
+  <summary>Leak probe on develop (27 keys by nesting depth)</summary>
+  <p class="small">Depth N means the key is nested under N plain objects. LEAK means the sentinel value showed up in the log output. This is the develop result. On the branch, the same classes of keys are proven masked by <code>logger.redaction.spec.ts</code> at depth 0 and 3, and inside arrays.</p>
+  <table class="probe">
+    <thead><tr><th>key</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+    <tbody>
+      <tr><td class="k">authorization, cookie, accessToken, refreshToken, token, otp, otacCode, signature, checksum, apiKey, clientSecret, cardNumber, pan, cvv, nric, accountNo, accountNumber, fullName</td><td class="leak">LEAK</td><td class="leak">LEAK</td><td class="leak">LEAK</td><td class="leak">LEAK</td><td class="leak">LEAK</td></tr>
+      <tr><td class="k">access-token, password, pin, x-api-key, email, phone, mobile, address, firstName</td><td class="ok">ok</td><td class="ok">ok</td><td class="leak">LEAK</td><td class="leak">LEAK</td><td class="leak">LEAK</td></tr>
+    </tbody>
+  </table>
+</details>
+
+<h2 id="decisions">9. Decisions we made</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th style="width:24%">We chose</th><th style="width:24%">Over</th><th>Because</th></tr></thead>
+  <tbody>
+    <tr><td>Log request and response bodies, masked</td><td>A summary line with no payload (the first commit)</td><td>The reviewer relies on bodies to trace issues. Masking at write time keeps them safe enough, and we accept that the key list now matters more.</td></tr>
+    <tr><td>A key scrubber in <code>formatters.log</code></td><td>Adding more <code>redact</code> paths</td><td><code>redact</code> needs exact, case-sensitive paths, one level per <code>*</code>. The probe showed it can't keep up with nested bodies.</td></tr>
+    <tr><td>Matching key suffixes (<code>token</code>, <code>secret</code>, <code>password</code>, <code>apikey</code>)</td><td>Matching substrings</td><td>A substring match on <code>pin</code> would hide <code>shippingMethod</code>, for example. Suffixes catch <code>checkoutToken</code> and <code>webhookSecret</code> without hiding useful fields.</td></tr>
+    <tr><td>Leave <code>sessionId</code> unmasked</td><td>Masking it as a token</td><td>It's the main id for tracing a checkout. The first commit masked it by mistake, and that was fixed.</td></tr>
+    <tr><td>No warn level</td><td>warn for 4xx and handled failures</td><td>Per Louis, warn lines don't reach Grafana. Former warn sites went back to their develop level.</td></tr>
+    <tr><td>Drop <code>LOG_REQUEST</code></td><td>Keep a line when the request arrives</td><td>It repeated the request in full. A small arrival line is an option if hung requests need it.</td></tr>
+    <tr><td>Send only Error objects to New Relic</td><td>Passing the log payload</td><td><code>newrelic.noticeError</code> skips the masking step. Before this fix, a body could reach New Relic without masking. <strong>Not committed yet.</strong></td></tr>
+    <tr><td>Connect and OTAC calls log no payloads</td><td>Masked payloads like the other clients</td><td>They carry client secrets, auth codes, tokens and OTAC codes. Not writing them at all is safer than counting on the key list.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="files">10. What changed, file by file</h2>
+<p>44 files changed: 1130 lines added and 278 removed, including tests. Open a group below for the details.</p>
+<details open>
+  <summary>Logger core (4 files)</summary>
+  <ul>
+    <li><code>src/shared/logger.ts</code>: one <code>pinoOptions</code> object used by both loggers, holding the scrubber, <code>toLoggableError</code>, <code>toLoggableRequest</code>, <code>toLoggableRequestPayload</code> and <code>mixin</code>. <code>getHttpRequestLog</code> is removed. The New Relic fix (<code>toNoticeableError</code>) is uncommitted.</li>
+    <li><code>src/modules/app/app.module.ts</code>: nestjs-pino uses <code>pinoOptions</code>. The custom <code>req</code> serializer, which turned body logging back on (<code>req.body = req.raw.body</code>), is removed.</li>
+    <li><code>src/main.ts</code>: <code>httpContext.middleware</code> now runs before <code>setCorrelationId</code>. Before, the id was never stored, so each read returned a new uuid.</li>
+    <li><code>src/shared/mongoose.ts</code>: messages are now fixed names, and the level is unchanged from develop.</li>
+  </ul>
+</details>
+<details>
+  <summary>HTTP lifecycle (2 files)</summary>
+  <ul>
+    <li><code>src/interceptors/logger.interceptor.ts</code>: one <code>http.request.completed</code> line with method, route, status, durationMs, request and response.</li>
+    <li><code>src/filters/http-exception.filter.ts</code>: one line with method, route, status, request and errorResponse. It's <code>http.request.failed</code> (with <code>err</code>) for 500 and up, otherwise <code>http.request.rejected</code>. Both are logged at error.</li>
+  </ul>
+</details>
+<details>
+  <summary>Secret call sites (6 files)</summary>
+  <ul>
+    <li><code>src/interceptors/verifyRequestSignature.interceptor.ts</code>: it no longer logs the signature, checksum and body. It logs only <code>{signatureValid: false}</code> when the check fails.</li>
+    <li><code>src/modules/platform/connect/apiConnect.service.ts</code>, <code>connect.service.ts</code>: they log target, operation and status only. Before, they logged client_secret, the auth code and tokens.</li>
+    <li><code>src/modules/platform/otac/apiOtac.service.ts</code>, <code>otac.service.ts</code>: <code>otacCode</code> and the response are no longer logged.</li>
+    <li><code>src/modules/webhooks/webhooks.service.ts</code>: logs only <code>webhookId</code> and <code>referenceType</code>. Before, it logged the signature header and the body. The webhook log saved in the database is unchanged.</li>
+  </ul>
+</details>
+<details>
+  <summary>Outbound platform clients (23 files) and duplicates removed</summary>
+  <p>Each call follows the same pattern: one <code>platform.call.completed</code> line with target, operation, status, ids, request and response, or one <code>platform.call.failed</code> line with <code>err</code> and the request. The "with params" lines and the <code>platform.call.response</code> debug lines are gone.</p>
+  <p>These wrapper lines were removed because the client already logs the same call:</p>
+  <ul>
+    <li><code>platform.call.rejected</code> in <code>customer.service.ts</code>, <code>invencoOrders.service.ts</code>, <code>payment-acceptance.service.ts</code>, <code>connect.service.ts</code></li>
+    <li>the wrapper's <code>platform.call.failed</code> in <code>merchants.service.ts</code> (2) and <code>pubsub.service.ts</code></li>
+  </ul>
+  <p class="small">Kept on purpose: <code>otac.service.ts</code> still has its <code>platform.call.rejected</code> line, because it adds <code>providerMessage</code>. See <a href="#open">section 11</a>.</p>
+</details>
+<details>
+  <summary>Other call sites</summary>
+  <ul>
+    <li><code>analytics.service.ts</code>, <code>sessionsTriggerWebhook.service.ts</code>, <code>invencoOptAndPosCdsLoyalty.processor.ts</code>, <code>sessions.service.ts</code> (one site), <code>vouchers.service.ts</code>, <code>invenco.service.ts</code>: fixed message names, ids in fields, and no request bodies on error lines.</li>
+    <li><code>src/pipes/customValidation.pipe.ts</code>, <code>merchants.service.ts</code>: the error object goes in as <code>err</code>, not as a <code>safeJsonStringify</code> string the scrubber can't look inside.</li>
+    <li><code>apiMerchant.service.ts</code>: <code>console.error</code> is removed, and an error log follows instead.</li>
+  </ul>
+</details>
+<details>
+  <summary>Tests</summary>
+  <ul>
+    <li>New: <code>src/shared/logger.redaction.spec.ts</code>, which uses real pino with a test sink. It covers sentinels, AxiosError, toJSON, query masking and a full HTTP line.</li>
+    <li>Updated: <code>logger.interceptor.spec.ts</code> checks the exact keys of the completed line. <code>http-exception.filter.spec.ts</code>, <code>verifyRequestSignature.interceptor.spec.ts</code> (the signature value is never logged), <code>mongoose.spec.ts</code> and <code>api-pubsub.service.spec.ts</code> (request and response) are updated too.</li>
+    <li>Uncommitted: <code>logger.spec.ts</code> checks that New Relic gets the Error, that a string gets wrapped, and that a payload never reaches New Relic.</li>
+  </ul>
+</details>
+
+<h2 id="open">11. Not done, open questions, risks</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Item</th><th>Why it's open</th><th>Next step</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>New Relic fix (<code>toNoticeableError</code>)</td><td>Written and tested, but not committed.</td><td>Amend it into <code>8bd727c</code> and force push, once approved.</td><td><span class="badge b-risk"><span class="icon">!</span>Before merge</span></td></tr>
+    <tr><td>PR description</td><td>It still says no bodies are logged and that 4xx goes to warn.</td><td>Update it to match Option A.</td><td><span class="badge b-risk"><span class="icon">!</span>Before merge</span></td></tr>
+    <tr><td>Arrival marker (<code>LOG_REQUEST</code>)</td><td>A request that hangs or gets killed writes no line.</td><td>Ask Louis. If he needs it, add <code>http.request.received</code> with only method and route.</td><td><span class="badge b-open">Ask Louis</span></td></tr>
+    <tr><td>Loki before and after numbers</td><td>Querying production logs needs approval.</td><td>Run the baseline queries over the same window, before and after the deploy.</td><td><span class="badge b-open">Needs approval</span></td></tr>
+    <tr><td>Prod <code>LOGGER_LEVEL=debug</code></td><td>Set in gitops for both prod deployments. 4 debug call sites remain.</td><td>A gitops change to <code>info</code>, as a separate approved change.</td><td><span class="badge b-open">Needs approval</span></td></tr>
+    <tr><td>Grafana alert rules</td><td>A gitops search found no rules on the old message names. Rules created in the Grafana UI weren't checked.</td><td>Search the alert rules for <code>LOG_REQUEST</code>, <code>LOG_RESPONSE_BODY</code> and <code>LOG RESPONSE ERROR</code>.</td><td><span class="badge b-open">Not checked</span></td></tr>
+    <tr><td>34 test suites can't run locally</td><td><code>@setel/platform-sdk-v2</code> can't be generated without credentials. The same 34 fail on develop, and tsc shows the same 28 SDK errors.</td><td>CI runs them.</td><td><span class="badge b-open">Relies on CI</span></td></tr>
+    <tr><td>OTAC rejection logs twice</td><td>The wrapper line adds <code>providerMessage</code>, which the client line doesn't have.</td><td>Keep it or drop it: reviewer's call.</td><td><span class="badge b-open">Judgement</span></td></tr>
+    <tr><td>Sites left alone</td><td><code>kafka-consumer.controller.ts:27,39,42,69</code> logs the whole Kafka message at info. <code>iam-policy.ts</code> logs the SDK config at startup. Also <code>sessions.service.ts:816,1097,1114,1119,1451</code>, <code>payment-intents.service.ts:156,187</code> (debug), crons, scripts and migrations.</td><td>This PR or a follow-up ticket: to be decided.</td><td><span class="badge b-open">Decide</span></td></tr>
+    <tr><td>The key list is a denylist</td><td>A sensitive field with a name that isn't listed gets logged in clear, and bodies are logged now.</td><td>Add names as they come up. The redaction spec makes that cheap.</td><td><span class="badge b-risk"><span class="icon">!</span>Accepted risk</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="rollback">12. Risk and rollback</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th style="width:28%">What could go wrong in prod</th><th>How we would notice</th><th style="width:30%">What to do</th></tr></thead>
+  <tbody>
+    <tr><td>A dashboard or alert keys on an old message (<code>LOG_REQUEST</code>, <code>LOG_RESPONSE_BODY</code>, <code>LOG RESPONSE ERROR</code>, <code>Call api-...</code>)</td><td>A panel goes empty or an alert goes quiet after the deploy.</td><td>Point it at <code>http.request.*</code> or <code>platform.call.*</code> and filter on fields.</td></tr>
+    <tr><td>A sensitive field with an unlisted name shows up in a body</td><td>Spot-check new lines after the deploy, for example search <code>request.body</code> for <code>@</code>.</td><td>Add the key to <code>SENSITIVE_KEYS</code> and a sentinel to the redaction spec.</td></tr>
+    <tr><td>The scrubber costs CPU on large bodies (it walks each line up to 6 levels)</td><td>Pod CPU and p95 latency, before and after. <strong>Not measured.</strong></td><td>Lower the depth or trim big responses. Revert if severe.</td></tr>
+    <tr><td>A field needed for tracing gets masked (this happened to <code>sessionId</code> in the first commit)</td><td><code>[Redacted]</code> on a field you search by.</td><td>Take it off the list. The spec pins the keys that must stay readable.</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Rollback:</strong> revert the PR. There is no schema, config or feature flag change, so a revert restores the old logging exactly, header dumps included.</p>
+
+<h2 id="verify">13. Check it yourself</h2>
+<pre><code>git fetch origin
+git diff origin/develop...origin/feat/BR-764-log-optimization --stat
+npx jest src/shared src/interceptors src/filters --maxWorkers=2
+bash ~/.claude/skills/log-optimization/scripts/scan-logs.sh . &gt; audit-after.md
+grep -rn "platform.call.response\|LOG_REQUEST\|LOG_RESPONSE_BODY" src --include='*.ts'</code></pre>
+<p class="small">The last command should print nothing. The scan script doesn't recognise the shorthand <code>mixin,</code> property in <code>logger.ts</code>, so its "pino mixin: 0" line is a false negative. <code>logger.ts:183-193</code> shows the wiring.</p>
+
+<footer class="method">
+  <h3>How this page was made</h3>
+  <ul>
+    <li>Code: branch <code>feat/BR-764-log-optimization</code> at <code>8bd727c</code> plus the uncommitted New Relic fix in <code>src/shared/logger.ts</code> and <code>logger.spec.ts</code>. Base: develop at <code>0535396</code>. Date: 2026-11-13.</li>
+    <li>Measured: scan counts (<code>scan-logs.sh</code> on both trees), test counts (jest), the redact probe on develop, and the branch log line (real <code>pinoOptions</code>, fake input).</li>
+    <li>Read from code, not run: the develop log line shape and the 7-line flow in section 4.</li>
+    <li>Not measured: production log volume, bytes, CPU or latency. No production logs were read.</li>
+  </ul>
+</footer>
+
+</main>
+</body>
+</html>

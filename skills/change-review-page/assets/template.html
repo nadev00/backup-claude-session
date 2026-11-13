@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[TICKET] [service]: what changed and the proof</title>
+<style>
+:root {
+  color-scheme: light;
+  --plane: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --ring: rgba(11, 11, 11, 0.10);
+  --accent: #2a78d6;
+  --accent-soft: #cde2fb;
+  --good: #0ca30c;
+  --good-text: #006300;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  --code-bg: #f0efec;
+  --del-bg: #fbe4e4;
+  --add-bg: #dff3df;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plane: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --ring: rgba(255, 255, 255, 0.10);
+    --accent: #3987e5;
+    --accent-soft: #184f95;
+    --good: #0ca30c;
+    --good-text: #0ca30c;
+    --code-bg: #242422;
+    --del-bg: #3a1f1f;
+    --add-bg: #1d331d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--plane);
+  color: var(--ink);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--grid); }
+h3 { font-size: 17px; margin: 24px 0 8px; }
+p, li { max-width: 78ch; }
+a { color: var(--accent); }
+code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 0; }
+pre code { background: none; padding: 0; }
+.meta { color: var(--ink-2); font-size: 14px; margin: 0 0 20px; }
+.meta span { margin-right: 14px; white-space: nowrap; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 18px 20px; margin: 14px 0; }
+.verdict { border-left: 4px solid var(--accent); }
+.verdict p { margin: 6px 0; }
+.toc { columns: 2; font-size: 14px; padding-left: 18px; }
+.toc li { break-inside: avoid; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+.kpi { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+.kpi .label { color: var(--ink-2); font-size: 13px; }
+.kpi .value { font-size: 30px; font-weight: 650; line-height: 1.2; margin: 6px 0 2px; }
+.kpi .value .from { display: block; color: var(--muted); font-weight: 500; font-size: 13px; line-height: 1.4; }
+.kpi .value .from::before { content: "was "; }
+.kpi .note { color: var(--ink-2); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--grid); }
+th { color: var(--ink-2); font-weight: 600; font-size: 13px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--ring); border-radius: 12px; }
+.table-wrap table { border-radius: 12px; }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--ring); white-space: nowrap; }
+.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.b-done { color: var(--good-text); }
+.b-done::before { background: var(--good); }
+.b-open { color: var(--ink); }
+.b-open::before { background: var(--warning); }
+.b-risk { color: var(--ink); }
+.b-risk::before { background: var(--critical); }
+.icon { font-weight: 700; margin-right: 2px; }
+.flows { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.flow h3 { margin-top: 0; }
+.flow ol { list-style: none; padding: 0; margin: 0; counter-reset: line; }
+.flow li { counter-increment: line; position: relative; padding: 8px 10px 8px 40px; margin: 0 0 6px; border-radius: 8px; background: var(--plane); border: 1px solid var(--ring); font-size: 13px; }
+.flow li::before { content: counter(line); position: absolute; left: 10px; top: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 1px solid var(--axis); text-align: center; font-size: 12px; line-height: 18px; color: var(--ink-2); }
+.flow li code { font-size: 12px; }
+.flow .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; margin-left: 4px; border: 1px solid var(--ring); }
+.flow .tag.leak { color: var(--ink); background: var(--del-bg); }
+.flow .tag.dup { color: var(--ink-2); }
+.flow .tag.ok { color: var(--good-text); background: var(--add-bg); }
+.flow .total { font-weight: 650; margin-top: 10px; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.compare h3 { margin-top: 0; }
+.compare > div, .flows > div { min-width: 0; }
+.del { background: var(--del-bg); display: block; }
+.add { background: var(--add-bg); display: block; }
+.legend { display: flex; gap: 18px; font-size: 13px; color: var(--ink-2); margin: 4px 0 8px; flex-wrap: wrap; }
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
+.sw-before { border: 2px solid var(--muted); background: var(--surface); }
+.sw-after { background: var(--accent); }
+svg[role="img"] { max-width: 720px; display: block; }
+svg text { fill: var(--ink-2); font: 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+svg .cat { fill: var(--ink); font-size: 13px; }
+svg .val { fill: var(--ink); font-variant-numeric: tabular-nums; }
+svg .gridline { stroke: var(--grid); stroke-width: 1; }
+svg .baseline { stroke: var(--axis); stroke-width: 1; }
+svg .connector { stroke: var(--axis); stroke-width: 2; }
+svg .before { fill: var(--surface); stroke: var(--muted); stroke-width: 2; }
+svg .after { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+svg g.row:hover .after, svg g.row:focus .after { stroke: var(--ink); }
+svg g.row:focus { outline: none; }
+svg g.row:focus .hit { stroke: var(--accent); stroke-width: 1; }
+svg .hit { fill: transparent; }
+details { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 10px 16px; margin: 12px 0; }
+details > summary { cursor: pointer; font-weight: 600; }
+details[open] > summary { margin-bottom: 10px; }
+.probe { border-collapse: separate; border-spacing: 2px; width: auto; background: none; font-size: 12px; }
+.probe td, .probe th { border: 0; padding: 3px 8px; text-align: center; }
+.probe td.k { text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.probe .leak { background: var(--del-bg); color: var(--ink); border-radius: 4px; }
+.probe .ok { background: var(--add-bg); color: var(--good-text); border-radius: 4px; }
+.small { font-size: 13px; color: var(--ink-2); }
+.quote { border-left: 3px solid var(--axis); padding: 2px 0 2px 12px; margin: 6px 0; color: var(--ink-2); }
+@media (max-width: 760px) {
+  .flows, .compare { grid-template-columns: 1fr; }
+  .toc { columns: 1; }
+}
+.compare pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+figure.card { margin-left: 0; margin-right: 0; }
+figcaption { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+footer.method { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--axis); font-size: 13px; color: var(--ink-2); }
+footer.method h3 { font-size: 14px; margin: 0 0 6px; }
+@page { margin: 16mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: #fff; }
+  details { break-inside: avoid; }
+  details:not([open]) > *:not(summary) { display: block; }
+  .card, .kpi, .table-wrap { break-inside: avoid; }
+  h2 { break-after: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>[TICKET]: [imperative one-line title]</h1>
+<p class="meta">
+  <span>Epic [EPIC]</span>
+  <span>PR <a href="[PR_URL]">[repo]#[n]</a></span>
+  <span>Branch <code>[branch]</code></span>
+  <span>Commits <code>[sha]</code></span>
+  <span>Base <code>[base]</code> at <code>[base_sha]</code></span>
+  <span>Written [YYYY-MM-DD]</span>
+</p>
+
+<div class="card verdict">
+  <p><strong>Verdict:</strong> [which acceptance criteria are met, and what still needs a human before merge].</p>
+  <p><strong>In one sentence:</strong> [the change in plain words, as a user of the logs/API/system would feel it].</p>
+  <p class="small">[Where the numbers come from, and what was NOT measured.]</p>
+</div>
+
+<ol class="toc">
+  <li><a href="#why">Why this ticket</a></li>
+  <li><a href="#numbers">The numbers at a glance</a></li>
+  <li><a href="#feedback">Review feedback and what we did</a></li>
+  <li><a href="#flow">One flow, before and after</a></li>
+  <li><a href="#record">One record, before and after</a></li>
+  <li><a href="#criteria">Acceptance criteria and proof</a></li>
+  <li><a href="#chart">[Measured pattern] before and after</a></li>
+  <li><a href="#decisions">Decisions we made</a></li>
+  <li><a href="#files">What changed, file by file</a></li>
+  <li><a href="#open">Not done, open questions</a></li>
+  <li><a href="#rollback">Risk and rollback</a></li>
+  <li><a href="#verify">Check it yourself</a></li>
+</ol>
+
+<h2 id="why">1. Why this ticket</h2>
+<p>[Ticket context in 2 to 3 sentences. Acceptance criteria as written in the ticket.]</p>
+<ul>
+  <li><strong>[Problem 1].</strong> [Concrete, with the evidence that showed it.]</li>
+</ul>
+
+<h2 id="numbers">2. The numbers at a glance</h2>
+<div class="kpis">
+  <div class="kpi">
+    <div class="label">[What is counted, with unit]</div>
+    <div class="value"><span class="from">[before]</span>[after]</div>
+    <div class="note">[scope, or the command that measured it]</div>
+  </div>
+</div>
+
+<h2 id="feedback">3. Review feedback and what we did</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th style="width:32%">What [reviewer] said</th><th>What we did</th><th style="width:11%">Status</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><div class="quote">[Reviewer's point, close to their words]</div></td>
+      <td>[The change, with a link to the section that proves it.]</td>
+      <td><span class="badge b-done">Done</span></td>
+    </tr>
+    <tr>
+      <td><div class="quote">[Open point]</div></td>
+      <td>[Options and the recommendation.]</td>
+      <td><span class="badge b-open">Ask [name]</span></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="flow">4. One flow, before and after</h2>
+<p>[Which flow, and whether the lines/steps are read from code or captured from a run.]</p>
+<div class="flows">
+  <div class="card flow">
+    <h3>[before]</h3>
+    <ol>
+      <li><code>[step or line]</code> <span class="tag leak">[problem]</span></li>
+      <li><code>[step or line]</code> <span class="tag dup">[repeats X]</span></li>
+    </ol>
+    <p class="total">[N] [units]. [What was wrong in one line.]</p>
+  </div>
+  <div class="card flow">
+    <h3>[after]</h3>
+    <ol>
+      <li><code>[step or line]</code> <span class="tag ok">[what it carries]</span></li>
+    </ol>
+    <p class="total">[M] [units]. [What is the same, what is gone.]</p>
+  </div>
+</div>
+
+<h2 id="record">5. One record, before and after</h2>
+<p>[Say which side is real output and which is reconstructed, and with what input.]</p>
+<div class="compare">
+  <div>
+    <h3>[before]: <code>[name]</code></h3>
+<pre><code>{
+  "field": "value",
+<span class="del">  "removed": "value",</span>  "kept": "value"
+}</code></pre>
+    <p class="small">[What to notice.]</p>
+  </div>
+  <div>
+    <h3>[after]: <code>[name]</code> (real output)</h3>
+<pre><code>{
+<span class="add">  "added": "value",</span>  "kept": "value"
+}</code></pre>
+    <p class="small">[How it was produced, what was trimmed, what to notice.]</p>
+  </div>
+</div>
+
+<h2 id="criteria">6. Acceptance criteria and proof</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th style="width:12%">Criterion</th><th style="width:31%">Change</th><th style="width:25%">Proof</th><th style="width:20%">Residual risk</th><th style="width:12%">Status</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>[AC as written]</strong></td>
+      <td>[What changed, <code>file:symbol</code>.]</td>
+      <td>[Test name, command and output, or scan diff.]</td>
+      <td>[What could still be wrong.]</td>
+      <td><span class="badge b-done">Met</span></td>
+    </tr>
+    <tr>
+      <td><strong>Not in the ticket</strong></td>
+      <td>[Changes that trace to no criterion, so there is no hidden scope.]</td>
+      <td>[Proof]</td>
+      <td>[Risk]</td>
+      <td><span class="badge b-open">Extra scope</span></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="chart">7. [Measured pattern] before and after</h2>
+<p>[Where the numbers come from and what they undercount. State the takeaway in words here, not only in the chart.]</p>
+[PASTE the output of scripts/dumbbell.py here]
+
+<h2 id="decisions">8. Decisions we made</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th style="width:26%">We chose</th><th style="width:26%">Over</th><th>Because</th></tr></thead>
+  <tbody>
+    <tr><td>[choice]</td><td>[alternative]</td><td>[reason, and who asked for it if a reviewer did]</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="files">9. What changed, file by file</h2>
+<p>[N] files changed: [+a] and [-r] lines, including tests. Open a group for the details.</p>
+<details open>
+  <summary>[Group name] ([n] files)</summary>
+  <ul>
+    <li><code>[path]</code>: [one line of what changed and why].</li>
+  </ul>
+</details>
+
+<h2 id="open">10. Not done, open questions</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Item</th><th>Why it's open</th><th>Next step and owner</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>[item]</td><td>[reason]</td><td>[next step, who decides, default if nobody answers]</td><td><span class="badge b-risk"><span class="icon">!</span>Before merge</span></td></tr>
+    <tr><td>[item]</td><td>[reason]</td><td>[next step]</td><td><span class="badge b-open">Needs approval</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="rollback">11. Risk and rollback</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th style="width:28%">What could go wrong in prod</th><th>How we would notice</th><th style="width:30%">What to do</th></tr></thead>
+  <tbody>
+    <tr><td>[risk]</td><td>[query, dashboard, alert, or "not measured"]</td><td>[mitigation]</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Rollback:</strong> [revert the PR / flip flag X / run migration down; what a revert brings back].</p>
+
+<h2 id="verify">12. Check it yourself</h2>
+<pre><code>[exact commands that regenerate every number on this page]</code></pre>
+<p class="small">[Expected output, and any known false positive in the tooling.]</p>
+
+<footer class="method">
+  <h3>How this page was made</h3>
+  <ul>
+    <li>Code: [branch] at [sha] [plus uncommitted changes, if any]. Base: [base] at [sha]. Date: [YYYY-MM-DD].</li>
+    <li>Measured: [list].</li>
+    <li>Read from code, not run: [list].</li>
+    <li>Not measured: [list].</li>
+  </ul>
+</footer>
+
+</main>
+</body>
+</html>
