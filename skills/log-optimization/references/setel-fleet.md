@@ -66,6 +66,45 @@ Gotcha: resolve the level through all layers (default.yaml, <env>.yaml, custom-e
 - OTAC code logged (apiOtac.service.ts), connect `getAuthToken` response logged at info, webhook `{body, headers}` logged (webhooks.service.ts:126)
 - Two loggers: raw `pino()` in src/shared/logger.ts (most call sites) and nestjs-pino `LoggerModule` with `req.body = req.raw.body` in its serializer
 
+## Review outcomes (BR-764 api-checkout, PR #342, Nov 2026)
+
+Read this before starting the next service. The reviewer accepted the masking, correlation
+id and outbound-call work, and sent back everything that changed an existing log contract.
+
+| What the first PR did | Review verdict | Final state |
+|---|---|---|
+| Merged `LOG_REQUEST` and `LOG_RESPONSE_BODY` into one `http.request.completed` line | Rejected. A pod killed mid-request would leave no request line, and dashboards may key on the two names | `src/interceptors/logger.interceptor.ts` restored to develop, untouched |
+| Dropped headers and bodies from the request line | Rejected. Bodies are needed to trace | Kept; the scrubber masks sensitive headers and fields |
+| Moved 9 sites to `warn` (4xx in the filter, validation, signature, downstream rejections) | Rejected. Reviewer: warn stays on the pod and does not reach Grafana | Every site back at its old level; no warn lines in the service |
+| A second sensitive-key list in code, then a new `logger.sensitiveKeys` config key | Both rejected: "this is already set up in default.yaml, why define it again" | Scrubber keys derived from the existing `logger.redact.paths` in `config/default.yaml`; 34 missing keys added there |
+| `httpContext.middleware` moved above `setCorrelationId` in `main.ts` | Questioned ("do middleware logs lose the id?"), accepted after a Loki count (0 of 731 lines had the id) and the list of middlewares that run before it | As built |
+| Outbound "Call X with params" plus "Call X response" merged into one `platform.call.completed` / `rejected` / `failed` line with masked payload | Accepted | As built |
+| Scrubber at any depth and key spelling, correlation id on every line, no token or OTAC values logged | Accepted | As built |
+
+What the reviewer said the target is: find lines that repeat inside one flow and remove the
+repeats. The fear is the opposite outcome, less volume but not enough left to trace.
+
+How the review went, so the next one is shorter:
+
+- Every claim was asked to be proven in Grafana. Have the count query and link ready.
+- The lead wanted a ticket comment with benefits only, before versus after, not what was
+  edited.
+- Branch names: this org does not allow the `chore/` prefix. Use `feat/BR-XXX-...`.
+
+Still open after BR-764:
+
+- "warn does not reach Grafana" is the reviewer's statement, not yet measured. The level
+  split query in `loki-queries.md` settles it per service.
+- `name` is in `redact.paths`, so it is now masked at every depth in api-checkout. Nobody
+  has decided whether to keep that.
+- The exception filter's `LOG RESPONSE ERROR` became `http.request.rejected` /
+  `http.request.failed`. Same dashboard risk as the interceptor names; ask the reviewer on
+  the next service before doing the same.
+
+For api-bills-reloads, api-recurring and api-billings (same copy-pasted interceptor): leave
+the interceptor file alone, and spend the effort on masking, the correlation id, outbound
+call pairs and repeats found in the flow map.
+
 ## redact-probe results (2026-11-10, NODE_ENV=prod)
 
 | repo | result |

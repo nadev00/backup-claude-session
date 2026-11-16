@@ -93,7 +93,10 @@ scrubber, match them exactly, not as substrings.
 ## 6. Companion rules
 
 1. Allowlist at boundaries, denylist as the safety net. A denylist cannot catch a new field
-   called `cardHolderName2`.
+   called `cardHolderName2`. Exception agreed in the api-checkout review: the existing
+   request and response lines and the outbound-call line keep their bodies, because
+   engineers trace with them. There the key scrubber is the control, so its key list must be
+   complete and tested. Allowlisting still applies to every new log line.
 2. Keyed hashes only (HMAC-SHA-256, secret outside the log pipeline). Unkeyed hashes of
    enumerable values are reversible by dictionary (EDPB 01/2025 footnote 23).
 3. Optional value-pattern scan as a second line **[INF]**: Luhn-valid 13 to 19 digits,

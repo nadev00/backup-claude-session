@@ -12,7 +12,7 @@ on 2026-11-10.
 3. Key scrubber in `formatters.log` (tested)
 4. Error serializer that strips axios internals (tested)
 5. Correlation id via `mixin` (tested)
-6. HTTP summary line (interceptor or pino-http)
+6. HTTP request and response lines (keep the interceptor)
 7. Outbound client pattern
 8. nestjs-pino and pino-http notes by version
 9. Tests with a sink
@@ -76,18 +76,31 @@ serializer (section 4) handles them. Cost scales with object size, so it is chea
 sites stop logging whole payloads. Tested: no leaks at depth 4, in arrays, for `Email` and
 `X-Api-Key`, and it terminates on circular objects.
 
+The key list is not written in code. Most repos already list their sensitive keys in config
+as pino `redact.paths`; derive the scrubber's keys from that same section, so there is one
+place to add a key. Do not add a second list in code or a new config key next to it: the
+api-checkout reviewer rejected both ("this is already set up in default.yaml, why define it
+again"). Add the keys the repo is missing to `redact.paths` itself. Use the list below only
+as a checklist of what should be there:
+
+`authorization, proxy-authorization, cookie, set-cookie, token, access_token, refresh_token,
+id_token, jwt, sessionId, apiKey, x-api-key, password, passwd, secret, client_secret,
+privateKey, signature, x-signature, checksum, otp, otac, otacCode, pin, pinBlock, cvv, cvc,
+pan, cardNumber, cardNo, email, phone, mobile, msisdn, nric, mykad, icNo, accountNo,
+accountNumber, bankAccount, address, fullName, firstName, lastName`
+
 ```ts
-const SENSITIVE_KEYS = new Set([
-  'authorization', 'proxyauthorization', 'cookie', 'setcookie', 'token', 'accesstoken',
-  'refreshtoken', 'idtoken', 'jwt', 'sessionid', 'apikey', 'xapikey', 'password', 'passwd',
-  'secret', 'clientsecret', 'privatekey', 'signature', 'xsignature', 'checksum', 'otp',
-  'otac', 'otaccode', 'pin', 'pinblock', 'cvv', 'cvc', 'pan', 'cardnumber', 'cardno',
-  'email', 'phone', 'mobile', 'msisdn', 'nric', 'mykad', 'icno', 'accountno',
-  'accountnumber', 'bankaccount', 'address', 'fullname', 'firstname', 'lastname',
-]);
 const MAX_SCRUB_DEPTH = 6;
+const BRACKET_KEY_PATTERN = /\["([^"]+)"\]$/;
 
 const normalizeKey = (key: string): string => key.toLowerCase().replace(/[-_]/g, '');
+
+const toKeyName = (redactPath: string): string =>
+  BRACKET_KEY_PATTERN.exec(redactPath)?.[1] ?? redactPath.split('.').pop() ?? redactPath;
+
+const SENSITIVE_KEYS = new Set(
+  (pinoConfig?.redact?.paths ?? []).map((redactPath) => normalizeKey(toKeyName(redactPath))),
+);
 
 export const scrubSensitiveKeys = (value: unknown, depth = 0): unknown => {
   if (value === null || typeof value !== 'object' || value instanceof Error) {
@@ -118,6 +131,11 @@ creation). Short keys like `sig`, `sign`, `tac`, `sid` are left out on purpose; 
 if the repo uses them for secrets. Map/Set/Date/Buffer are not plain objects; extend the
 guard if the repo logs them. The `redact-probe.js` script tests only `redact` config; prove a
 scrubber with the sink test in section 9.
+
+Side effect of deriving from `redact.paths`: a path that was narrow (`*.name`, one level)
+becomes a key masked at every depth. Read the derived set once and flag generic keys such as
+`name`, `id`, `type` or `status` to the user: masking them everywhere hides merchant and
+product names. Load the real config file in the test, so removing a key from the yaml fails it.
 
 ## 4. Error serializer that strips axios internals
 
@@ -205,6 +223,24 @@ const correlationMixin = (): Record<string, unknown> => {
 };
 ```
 
+Middleware order decides whether the id exists at all. express-http-context only stores a
+value inside the context that `httpContext.middleware` opens; a `set` before that is dropped
+without an error. Register in this order:
+
+```ts
+app.use(bodyParser.json());
+app.use(httpContext.middleware);
+app.use(setCorrelationId);
+```
+
+api-checkout had `setCorrelationId` first on develop, so 0 of 731 request and service-call
+lines carried the id. The library README says to register body parsers before
+`httpContext.middleware`. A reviewer will ask whether middlewares above `setCorrelationId`
+lose the id, so list them in the PR and state that none of them log (bodyParser, helmet,
+noCache, responseTime do not); Nest registers its own middlewares, interceptors and filters
+after every `app.use` in `main.ts`. Prove the bug with the correlation count query in
+`loki-queries.md`.
+
 Check the key name the repo already uses in the context (`correlationId`, `x-correlation-id`,
 `requestId`) and whether an inbound header should seed it. Kafka or queue consumers need
 their own `run()` per message, or their lines stay uncorrelated. With nestjs-pino and
@@ -214,45 +250,49 @@ inbound correlation header and `quietReqLogger: true` so that is all they carry.
 `trace_flags`; set `disableLogSending: true` when stdout already ships to Loki, or the same
 event is stored twice.
 
-## 6. HTTP summary line
+## 6. HTTP request and response lines
 
-One line per request at completion. Fields: method, route template, status, duration,
-correlation id, and the caller's internal id if known. Nothing from headers or body.
-
-Interceptor shape (for repos with a hand-rolled `LOG_REQUEST` / `LOG_RESPONSE_BODY`
-interceptor; `infoLog(data, msg)` is the api-checkout wrapper signature, adapt to the repo's):
+Default for repos with a hand-rolled `LOG_REQUEST` / `LOG_RESPONSE_BODY` interceptor: do not
+edit the interceptor. The shape below is the one to keep (api-checkout
+`src/interceptors/logger.interceptor.ts`, restored after review):
 
 ```ts
-@Injectable()
-export class HttpSummaryInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const request = context.switchToHttp().getRequest<Request>();
-    const startedAt = performance.now();
+const requestLog = getHttpRequestLog(request);
 
-    return next.handle().pipe(
-      tap(() => {
-        const response = context.switchToHttp().getResponse<Response>();
-
-        infoLog(
-          {
-            method: request.method,
-            route: request.route?.path,
-            status: response.statusCode,
-            durationMs: Math.round(performance.now() - startedAt),
-          },
-          'http.request.completed',
-        );
-      }),
-    );
-  }
+if (!isRouteExcluded) {
+  infoLog(requestLog, 'LOG_REQUEST');
 }
+
+return next.handle().pipe(
+  tap((response) => {
+    if (!isRouteExcluded) {
+      infoLog({ request: requestLog, response }, 'LOG_RESPONSE_BODY');
+    }
+  }),
+);
 ```
 
-Failed requests are logged once by the exception filter with the same fields plus the
-error, at `error` for 5xx and `warn` or `info` for 4xx. Do not log in both the interceptor's
-error path and the filter.
+Why it stays:
 
-pino-http / nestjs-pino equivalent:
+- `LOG_REQUEST` is written before the handler runs. If the pod is killed or the handler
+  hangs, it is the only line that says the request arrived.
+- Dashboards and metrics may key on the two names.
+- The bodies are what engineers read when they debug.
+
+What makes it safe is elsewhere: the scrubber in section 3 masks `authorization`, `cookie`,
+API keys and body secrets on these lines, and the mixin in section 5 adds the correlation
+id. Test it with a request fixture that carries those headers.
+
+The request appears on both lines. Removing the copy from the response line is a real
+saving, but propose it to the reviewer; do not ship it unasked.
+
+Failed requests are logged once by the exception filter, at the level that line already
+had. Do not log in both the interceptor's error path and the filter.
+
+### Only for a service with no request logging yet
+
+One completion line (method, route template, status, duration) through pino-http /
+nestjs-pino. It has no arrival line, so agree it with the reviewer first:
 
 ```ts
 pinoHttp: {
@@ -261,10 +301,6 @@ pinoHttp: {
   customLogLevel: (_req, res, error) => {
     if (!isNil(error) || res.statusCode >= 500) {
       return 'error';
-    }
-
-    if (res.statusCode >= 400) {
-      return 'warn';
     }
 
     return 'info';
@@ -278,21 +314,38 @@ pinoHttp: {
 },
 ```
 
-The default `req` serializer emits every header. A custom serializer that does
-`req.body = req.raw.body` re-enables body logging; remove it. `autoLogging: false` silences
+The default `req` serializer emits every header unmasked unless the scrubber covers them. A
+custom serializer that does `req.body = req.raw.body` re-enables body logging; with the
+scrubber in place that is acceptable, without it remove it. `autoLogging: false` silences
 the completion line entirely, which leaves nothing per request unless an interceptor adds it.
 
 ## 7. Outbound client pattern
 
-```ts
-const response = await this.httpService.axiosRef.post(path, body);
+One line per call, written when the call ends, replaces the "Call X with params" line plus
+the "Call X response" line. Fixed `msg`, with the target and operation as fields (accepted in
+the api-checkout review):
 
-infoLog({ status: response.status, chargeId: response.data.id }, 'payments.charge.completed');
-debugLog({ data: response.data }, 'payments.charge.response');
+```ts
+try {
+  const result = await this.platformSdkV2.merchants.getMerchant({ merchantId });
+
+  infoLog(
+    { target: 'api-merchants', operation: 'getMerchant', status: result.status, request: { merchantId }, response: result.data },
+    'platform.call.completed',
+  );
+
+  return result;
+} catch (error) {
+  errorLog({ err: error, target: 'api-merchants', operation: 'getMerchant' }, 'platform.call.failed');
+
+  throw new BadGatewayException();
+}
 ```
 
-Errors go through `toLoggableError` once, at the boundary that decides the outcome. Do not
-log and rethrow at every layer.
+The payload stays on the line so the call can be traced; the scrubber masks it. Calls that
+return credentials (auth tokens, OTAC) log status only, never the response. Keep the level
+each site had before. Errors go through `toLoggableError` once, at the boundary that decides
+the outcome. Do not log and rethrow at every layer.
 
 ## 8. nestjs-pino and pino-http notes
 
