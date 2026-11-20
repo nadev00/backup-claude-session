@@ -97,6 +97,21 @@ for every `data-id` from the backup. Jira may drop `data-local-id` on figures an
 If any are missing, restore from the backup file immediately and tell the user. Then
 report: the link to the comment, the verdict, and the remaining gaps.
 
+## Keep it short
+
+A verification comment is read in under a minute or not at all. Say each fact once:
+
+- The results table carries the expected result. Do not repeat it in prose below.
+- Under the table, give each screenshot one or two caption lines (setup, then what the
+  image proves). Use a full Given/When/Then block only when the scenario cannot be
+  understood from its table row.
+- Leave out long id lists, per-record change logs, and step-by-step test mechanics.
+  Summarise them in one line ("10 test plans, all cancelled") and keep the detail in a
+  local file the user can share on request.
+- Cases with no evidence get one line each: why not, and what covers them instead.
+- If the draft is longer than about one screen of text plus the images, cut again
+  before previewing.
+
 ## Writing style for the comment
 
 - Verdict line: `Dev verification: PASSED` only if every scenario is PASS; otherwise
