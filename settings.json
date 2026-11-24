@@ -33,7 +33,9 @@
     "compress": "off",
     "preserve": "off",
     "add-account": "off",
-    "swap": "off"
+    "swap": "off",
+    "manager-brief": "off",
+    "resume": "off"
   },
   "hooks": {
     "SessionStart": [
