@@ -141,3 +141,12 @@ account so the ladder in procedure.md can be reordered from evidence.
 - A typo "Uitlities" appears in the dropdown list but the Manage rows say "Utilities"; verified by cropping and upscaling both.
 - figma_get_comments with node_id on a handoff frame is cheap and shows 0 for it; board comments here were unrelated (group service frames).
 - Calls: about 22 tool calls total, 13 screenshots read.
+
+## 2026-11-26 BR-930 delete category popup (uFvZ5gBXixg0MIJbuBEiM5 node 579:116882, board lrYHXmx210sEMM9Nv0bU1M node 2646:100548) BLOCKED
+
+- Method: tried Playwright first, blocked ("Browser is already in use for ...mcp-chrome-99159a5", the profile was held by Chrome started by another session mid-run, retried ~4 times over 4 min). Fell back to figma-console REST.
+- Worked: get_file_data with nodeIds [node] depth 2 summary (cheap), get_component_image scale 1 returned an S3 URL, curl download gave a legible 826x597 PNG of the Manage categories modal. get_comments node_id works (0 for the node, 6 in file).
+- Failed: 5 further get_component_image calls all 429 right after the first success (one render per window seems to be the budget). The page-level get_file_data (1:2, depth 1) costs ~10k tokens and does not show which frame is the delete popup.
+- Surprise: the URL node-id 579:116882 was the 3-row Manage modal, not the delete dialog; the dialog is a different frame. Render only the sibling/parent frame ids you can identify, spend the one render on the most likely one first.
+- Never killed the other Chrome (not mine to kill). Coordinator-approved Playwright did not help because the lock was external.
+- Calls: ~16 tool calls, 1 screenshot read. Report incomplete.
