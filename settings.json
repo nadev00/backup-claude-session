@@ -78,7 +78,7 @@
     "figma@claude-plugins-official": false,
     "playwright@claude-plugins-official": true,
     "code-simplifier@claude-plugins-official": false,
-    "slack@claude-plugins-official": false,
+    "slack@claude-plugins-official": true,
     "andrej-karpathy-skills@karpathy-skills": false,
     "last30days@last30days-skill": false
   },
