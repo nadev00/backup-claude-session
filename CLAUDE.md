@@ -163,3 +163,43 @@ When researching online (options, best practices, comparisons, current info):
 - For deep, multi-source, fact-checked reports: use the deep-research skill.
 - Use chrome-devtools-axi / Playwright ONLY when a page needs a real browser
   (login, heavy JS, clicking through UI) — never for plain-text research.
+
+## Setel Grafana Loki Datasources
+
+Verified 14 Dec 2026 on grafana.ops.setel.com. Always pick the datasource by
+environment AND add the `kubernetes_pod_namespace` label to the selector.
+
+| Service group | Dev | Staging | Prod |
+|---|---|---|---|
+| api-bills-reloads, api-recurring (main cluster) | `Loki Dev`, namespace `dev` | `Loki Dev`, namespace `staging` | `Loki Prod` (or `Loki`), namespace `prod` |
+| api-payments | `Loki SetelPay Dev`, namespace `setelpay-dev` | `Loki SetelPay Staging`, namespace `setelpay-staging` | `Loki Prod` (or `Loki`), namespace `prod` |
+| api-checkout | `Loki SetelPay Dev`, namespace `setelpay-dev` | `Loki SetelPay Staging`, namespace `setelpay-staging` | `Loki SetelPay Prod` (or `Loki`), namespace `setelpay-prod` |
+
+- `Loki` (no suffix) is the prod one in daily use, but it also returns dev and
+  staging lines of every cluster. Never use it for dev or staging evidence, and
+  never query it without a namespace label.
+- Usual staging query for api-bills-reloads, in `Loki Dev`:
+  `{kubernetes_container_name="api-bills-reloads", kubernetes_pod_namespace="staging"}`
+- Evidence links and screenshots for a ticket must use the datasource and
+  query the team uses day to day, so a reviewer recognises them.
+
+## Setel Confluence Writes
+
+Writes through the Atlassian MCP connector put a "Claude with <me>" avatar and
+contributor on the page (Confluence agentic attribution, no off switch). So on
+setelnow.atlassian.net:
+
+- Create and edit Confluence pages, and upload their attachments, through the
+  Confluence REST API with my personal API token. Do not use the MCP write
+  tools (`createConfluenceContent`, `updateConfluenceContent`,
+  `createConfluenceAttachment`) for Confluence.
+- Read a page I am about to edit through the REST API too: an MCP read shows
+  the agent as viewing that page.
+- Token: `~/.config/atlassian/api-token` (a copy is noted in
+  `api-bills-reloads/credentials.md`). Basic auth with `anh.pham@setel.com`,
+  read inside the command (`-u "anh.pham@setel.com:$(cat ~/.config/atlassian/api-token)"`).
+  Never print the token. On a 401, the token has expired: ask me for a new one.
+- Edit recipe (verified 14 Dec 2026): `GET /wiki/api/v2/pages/{id}?body-format=atlas_doc_format`,
+  change the ADF, then `PUT /wiki/api/v2/pages/{id}` with `version.number` + 1
+  and a version message. Re-fetch and check the node order afterwards.
+- Jira is unchanged: keep using the MCP there.

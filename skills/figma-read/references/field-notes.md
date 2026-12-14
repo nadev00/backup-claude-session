@@ -150,3 +150,19 @@ account so the ladder in procedure.md can be reordered from evidence.
 - Surprise: the URL node-id 579:116882 was the 3-row Manage modal, not the delete dialog; the dialog is a different frame. Render only the sibling/parent frame ids you can identify, spend the one render on the most likely one first.
 - Never killed the other Chrome (not mine to kill). Coordinator-approved Playwright did not help because the lock was external.
 - Calls: ~16 tool calls, 1 screenshot read. Report incomplete.
+
+## 2026-12-14 BR-940/BR-947 customer payment flow screenshots (TfAG67rRlr0qIeVbRuQSd9 node 4160:60064, uFvZ5gBXixg0MIJbuBEiM5 node 324:44063, 6vYhFgNIOmGk9YnLeyj6lZ node 350:70416) BLOCKED by login wall
+
+- Method: Playwright only (figma-console MCP failed to connect, no REST token). Profile was NOT locked, but NOT logged in: goto on the first link redirected to https://www.figma.com/email_only ("Log in to Figma to continue", EMAIL field, Log in button, cookie banner). Second link (Prepaid reload) redirected to the same page, so the wall is profile-wide, not per file. Profile still holds 8 figma.com cookies, so the session expired rather than being cleared.
+- Per brief, did not sign in or read credentials. Saved the wall screenshot as .scratch/br-940/figma/login-wall.png and stopped. 0 design screenshots, 0 images read except the wall.
+- Contrast: 2026-11-03 BR-846 and earlier runs were logged in; this is the first logged-out profile seen. Suggestion: user re-logs in to figma.com in the Playwright browser (visible window), then re-dispatch.
+- Calls: 3 Read/ToolSearch, 1 resize, 2 run_code (goto + screenshot), 2 Bash.
+
+## 2026-12-14 BR-940/BR-947 customer mobile web screenshots, Bill payment (TfAG67rRlr0qIeVbRuQSd9) and Prepaid reload (nUoDPq0x3SV0QSmtIt87Ua), SUCCESS
+
+- Method 3a via Playwright MCP, viewport 1600x1000, profile logged in by the user after the earlier block (view-only). Recipe per frame: goto `?node-id=<id>&m=design`, wait 11-12 s, Ctrl+\ (hide UI), Shift+2 (zoom to selection), Escape (drop outline), wait 4-4.5 s (the "Zoom to selection" toast must be gone), then screenshot. A fixed clip (574,26,452x948) fits most phone frames; success/failed frames differ in size, so take a full viewport shot and autocrop with PIL against the grey 226 background.
+- What worked: Tab / Shift+Tab walks root-level sibling frames in layer order, and the URL node-id reports the current id with no lag. Use it to discover neighbours of a known id and to batch contact sheets (PIL montage at 0.5 scale) so ids can be matched to content with one image read. Do not press Escape between steps or the walk stops.
+- What failed: canvas clicks on the Bill file select the giant wrapper or nothing (URL falls back to the page node), so click selection is unusable. Typing into the canvas fires shortcuts (typing "limit" navigated to another node). Mouse hover leaves a purple outline on a frame in overview shots, so move the mouse to a corner (1590,10) before the screenshot.
+- Surprises: node 3893-38786 is Success First fold, the full page is 3910-181942. The reload handoff lives in nUoDPq0x3SV0QSmtIt87Ua, not 6vYhFgNIOmGk9YnLeyj6lZ (admin). The reload landing section header reads "Bill payment > Handoff", so the file reuses the Bill handoff template. No Prepaid reload failed-payment frame exists; the 1-21105 sibling walk shows only success credit, success internet, All services and Enter details variants.
+- Cost: about 25 run_code batches, about 12 image reads (contact sheets and a few full shots), roughly 250 probe PNGs created and removed (kept 20 finals). Over-scoping the probe shots was the main time sink; contact sheets of Tab walks are the cheap way to map a file.
+- Cleaned .playwright-mcp of this run's console and page files. Never signed in, no credentials read, no tokens logged.
