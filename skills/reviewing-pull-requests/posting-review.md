@@ -11,13 +11,13 @@ gh pr view N --json headRefOid --jq .headRefOid   # anchor SHA
 {
   "commit_id": "<head sha>",
   "event": "REQUEST_CHANGES",
-  "body": "praise: ...\n\nRequesting changes for ...",
+  "body": "...\n\nRequesting changes for ...",
   "comments": [
     {
       "path": "src/path/file.ts",
       "line": 343,
       "side": "RIGHT",
-      "body": "issue (blocking): this publishes the merchant `apiKey` to the customer device.\n\n`OtacPayment` stores `apiKey` (otac-payment.schema.ts:119) and `db2api` only strips `_`-prefixed keys.\n\nSuggest an explicit whitelist of fields instead of the whole document."
+      "body": "This publishes the merchant `apiKey` to the customer device.\n\n`OtacPayment` stores `apiKey` (otac-payment.schema.ts:119) and `db2api` only strips `_`-prefixed keys.\n\nSuggest an explicit whitelist of fields instead of the whole document."
     }
   ]
 }

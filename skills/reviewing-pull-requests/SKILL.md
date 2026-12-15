@@ -9,8 +9,8 @@ description: Use when asked to review a pull request, PR, or merge request again
 
 A staff-level review checks the change against the ticket, the surrounding code, and the
 consumers of its contracts, then delivers findings the author can act on in one pass.
-Every finding carries a severity label, a why with file:line evidence, and a fix when the
-fix is cheap. Sources: Google Engineering Practices reviewer guide, Microsoft Code With
+Every finding has a severity (used for the verdict only), a why with file:line evidence,
+and a fix when the fix is cheap. Sources: Google Engineering Practices reviewer guide, Microsoft Code With
 Engineering Playbook, Conventional Comments spec, GitHub PR review docs.
 
 ## Evidence gathering (do this yourself, not via subagent)
@@ -31,46 +31,50 @@ Engineering Playbook, Conventional Comments spec, GitHub PR review docs.
 
 ## Finding classification
 
-| Label | Decoration | Use for |
+| Kind | Blocking | Use for |
 |---|---|---|
-| issue | (blocking) | Security leak, data loss, ticket AC not met, wrong behaviour |
-| question | (blocking) | Unverified contract the change depends on; author must prove it |
-| chore | (blocking) | Unrelated or conflicting changes to remove before merge |
-| suggestion | (non-blocking) | Better approach with a reason; author may decline |
-| note | (non-blocking) | Behaviour change outside ticket scope to disclose |
-| nitpick | | Typos, style, naming |
-| praise | | At least one per review, on something specific |
+| issue | yes | Security leak, data loss, ticket AC not met, wrong behaviour |
+| question | yes | Unverified contract the change depends on; author must prove it |
+| chore | yes | Unrelated or conflicting changes to remove before merge |
+| suggestion | no | Better approach with a reason; author may decline |
+| note | no | Behaviour change outside ticket scope to disclose |
+| nitpick | no | Typos, style, naming |
+| praise | no | At least one per review, on something specific |
 
-Any `(blocking)` finding means the review verdict is Request changes.
+Any blocking finding means the review verdict is Request changes.
+
+This table is for the verdict and for the write-up shown to the user. Never write the
+kind into a posted comment: no `issue (blocking):`, `suggestion (non-blocking):`,
+`praise:` or any other prefix. A comment reads like a colleague wrote it.
 
 ## Comment recipe
 
-Each inline comment has three parts, in this order, with no part labels:
+Each inline comment has three short parts, in this order, with no labels and no prefix:
 
 ```
-issue (blocking): this publishes the merchant `apiKey` to the customer device.
+This publishes the merchant `apiKey` to the customer device.
 
-`OtacPayment` stores `apiKey` as a required field (otac-payment.schema.ts:119) and
-`db2api` only strips `_`-prefixed keys, so every failure event ships the credential
-over the user-scoped channel.
+`OtacPayment` stores `apiKey` (otac-payment.schema.ts:119) and `db2api` only strips
+`_`-prefixed keys, so every failure event ships it over the user-scoped channel.
 
-Suggest an explicit whitelist (id, code, amount, merchantId, appliedVouchers) rather
-than the whole document, so fields added later stay out by default.
+Suggest an explicit whitelist of fields instead of the whole document.
 ```
 
-The first line is `label (decoration): one-line claim`. The second paragraph states the
-observable fact with the file:line that proves it and the consequence. The third
-paragraph gives the fix, as a ```suggestion block when it is a few lines on the anchored
-line, otherwise one sentence. The second and third paragraphs are ordinary prose and
-begin with a normal sentence, exactly as in the example above.
+The first line is the claim in plain words, one sentence. The second paragraph states the
+observable fact with the file:line that proves it and the consequence, in at most two
+sentences. The third paragraph gives the fix, as a ```suggestion block when it is a few
+lines on the anchored line, otherwise one sentence. Keep the whole comment under about
+60 words: simple words, short sentences, the way one colleague writes to another. If a
+blocker must be marked, say it in words in the fix sentence ("this needs fixing before
+merge"), never as a prefix.
 
 Rules of form for the whole review, summary included:
 - Talk about the code ("this line", "this map"), never the person.
 - Cite the ticket AC or the existing pattern the code departs from.
-- Use `question` when there may be a good reason you cannot see.
+- Ask a plain question when there may be a good reason you cannot see.
 - Plain text: no blockquotes, no em dashes or en dashes, no arrows, no headings inside comments.
 
-The review summary is four lines at most: one `praise:` line naming something specific,
+The review summary is four lines at most: one line naming something specific that is good,
 one line listing the blockers by claim, one line for open questions, one line for hygiene
 items such as a retitle. Reasoning lives only in the inline comments.
 
@@ -81,8 +85,10 @@ items such as a retitle. Reasoning lives only in the inline comments.
    confirm the line is on the RIGHT side of the diff.
 2a. Self-check the whole draft before showing it. Search it for each of these and rewrite
    any hit: the characters `—` and `–`, the strings `->` and `=>` outside code, a line
-   beginning with `>`, and a paragraph beginning with `why:` or `fix:`. The draft is
-   ready only when all six searches return nothing.
+   beginning with `>`, a paragraph beginning with `why:` or `fix:`, and a comment or
+   summary line beginning with a kind prefix (`issue`, `question`, `chore`, `suggestion`,
+   `note`, `nitpick`, `praise`, with or without `(blocking)`). The draft is ready only
+   when all seven searches return nothing.
 3. Posting is outward-facing. End the draft message with exactly this offer and stop:
    "Nothing has been posted. Say go and I will submit these as one Request changes review
    on #N anchored to <sha>." Never post before that go arrives.
@@ -93,7 +99,8 @@ items such as a retitle. Reasoning lives only in the inline comments.
 
 | Mistake | Fix |
 |---|---|
-| Severity in free text ("Blocking, security.") | Use the label table; labels are parseable and consistent |
+| Kind prefix on a comment (`issue (blocking):`, `praise:`) | Remove it; start with the claim in plain words |
+| Comment longer than about 60 words | Cut to claim, proof, fix; details go in the chat with the user, not on the PR |
 | Claim without evidence | Add the file:line that proves it |
 | Whole-document serialisation waved through | Open the schema; whitelist fields |
 | Unmapped fallback path ignored | Trace the default branch of every map or switch to its user-visible outcome |
