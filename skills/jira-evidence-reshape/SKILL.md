@@ -32,6 +32,9 @@ Hard limits, checked before every preview:
 - No id lists, logs, payloads, or step-by-step mechanics. Keep those in a local file and
   give them only when asked.
 - Outside the table and the captions: at most 3 lines of text in the whole comment.
+- Never build a page of captured API responses and screenshot it. For API results,
+  give the Grafana log link for that request in a `Grafana` column instead. Screenshots
+  are only for real app or Grafana screens.
 - New evidence: at most 2 screenshots per row, and only the ones that prove the row.
   Reshaping an existing comment is different: every original image stays.
 - If something feels worth explaining, it is not. Cut it and offer it to the user in
